@@ -68,3 +68,6 @@ footer{min-height:0;padding:14px 8px 9px}.objective strong{color:#f0e1b9}.object
   #powers button,#charge{font-size:11px}
   #powers button{padding:9px 6px}
 }
+#music[aria-pressed="false"]{text-decoration:line-through;opacity:.65}
+#sound{font-size:14px}
+@media(max-width:380px){nav{gap:2px}nav button{min-width:25px;width:25px;padding:0}.brand{gap:4px;font-size:12px}}

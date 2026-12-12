@@ -76,3 +76,7 @@ Once enemies appear, click a power or press Q or E. Both powers share one charge
 | Defend | Rapid fire speeds up tower reloads by 60% for 4 seconds | Deep chill slows every enemy except Ember by 70% for 3 seconds |
 
 Between waves, check the battlefield caption for arrivals and hearts lost. Each Brute can take three hearts.
+
+## Music
+
+The original Buttonwood Waltz starts when you begin a game. Its music-box melody and plucked chords play softly during planning, with percussion joining during waves. The tempo stays steady at all game speeds. Use ♫ for music and the speaker for effects. Your browser remembers each setting separately when local storage is available.

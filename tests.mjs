@@ -211,3 +211,49 @@ test('wave recap distinguishes Brute arrivals from hearts lost',()=>{
   assert.equal(g.arrivals,0);
   assert.equal(g.waveStartHearts,17);
 });
+
+test('music layers loop together, build during battle and fade independently of effects',async()=>{
+  const {soundtrack,sampleRate}=await import('./dist/music.js');
+  const sources=[],levels=[];
+  const context={
+    currentTime:3,
+    createBufferSource(){
+      const source={connect:node=>node,start(time){this.startTime=time;}};
+      sources.push(source);
+      return source;
+    },
+    createBuffer(channels,length,rate){
+      assert.equal(channels,1);
+      assert.equal(rate,sampleRate);
+      return {copyToChannel(data){assert.equal(data.length,length);this.data=data;}};
+    },
+    createGain(){
+      const changes=[];
+      levels.push(changes);
+      return {gain:{setTargetAtTime(value){changes.push(value);}},connect(){}};
+    }
+  };
+  const mix=soundtrack(context);
+  assert.equal(sources.length,2);
+  assert.equal(sources[0].startTime,sources[1].startTime);
+  for(const source of sources){
+    const samples=source.buffer.data;
+    assert.ok(source.loop);
+    assert.equal(samples.length,sources[0].buffer.data.length);
+    assert.ok(samples.length>sampleRate*20);
+    assert.ok(Math.abs(samples[0]-samples.at(-1))<.001);
+    const peak=samples.reduce((max,n)=>Math.max(max,Math.abs(n)),0);
+    assert.ok(peak>.1&&peak<1);
+  }
+  mix(true,false);
+  mix(true,true);
+  mix(true,true);
+  mix(false,true);
+  const [melody,beat]=levels;
+  assert.equal(melody.length,3);
+  assert.ok(melody[1]>melody[0]&&melody[0]>0);
+  assert.equal(beat[0],0);
+  assert.ok(beat[1]>0);
+  assert.equal(beat[2],0);
+  assert.equal(melody[2],0);
+});
