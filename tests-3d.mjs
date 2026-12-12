@@ -1,4 +1,4 @@
-import {RAIDERS} from './dist/engine.js';
+import {RAIDERS,LEVELS} from './dist/engine.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -23,10 +23,12 @@ test('all enemy types have actual mesh bodies and articulated walking joints',()
   for(const kind of Object.keys(RAIDERS)){const model=createEnemy(kind);verifyModel(model);assert.equal(model.userData.rig.feet.length,2);for(const joint of model.userData.rig.feet)assert.ok(joint.isGroup);}
 });
 test('town geometry has depth and shadow-casting scenery',()=>{
-  const town=createTown(),size=new THREE.Box3().setFromObject(town).getSize(new THREE.Vector3());
+  for(const map of LEVELS){
+  const town=createTown(map),size=new THREE.Box3().setFromObject(town).getSize(new THREE.Vector3());
   assert.ok(size.x>30&&size.z>16&&size.y>5);let casters=0,receivers=0;
   town.traverse(object=>{assert.ok(!object.isSprite);if(object.isMesh){if(object.castShadow)casters++;if(object.receiveShadow)receivers++;assert.equal(object.material.map,null);}});
   assert.ok(casters>10&&receivers>10);
+  }
 });
 test('runtime modules and CSS have no bitmap or sprite-rendering dependency',()=>{
   for(const file of ['game.js','render.js','geometry.js','characters.js','town.js']){

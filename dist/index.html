@@ -3,7 +3,11 @@
 <label>Team<select id="team"><option value="defend">Defending</option><option value="attack">Attacking</option></select></label>
 <label>Difficulty<select id="difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option></select></label>
 </div>
-<button id="play" class="primary">START BATTLE ➜</button><small>15 waves · Candy bosses · 3 hearts each</small></div></div></div><dialog id="market" aria-labelledby="marketTitle">
+<div class="level-picker">
+<canvas id="route" width="300" height="126" aria-label="Route and build pads"></canvas>
+<label>Level<select id="level"></select><small id="terrain"></small></label>
+</div>
+<button id="play"  class="primary">START BATTLE ➜</button><small>15 waves · Candy bosses · 3 hearts each</small></div></div></div><dialog id="market" aria-labelledby="marketTitle">
   <header><div><strong id="marketTitle">Candy crew</strong><div id="wallet"></div></div>
   <button id="done">Done</button></header>
   <div id="offers"></div>

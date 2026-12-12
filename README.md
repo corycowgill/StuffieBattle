@@ -10,11 +10,24 @@ Defenders can preview each wave and track remaining enemies. Attackers can tap a
 
 Shell resists splash but takes extra Ranger damage. Ember ignores chill but takes extra splash damage. Attackers receive a free Brute every fifth wave.
 
+## Levels
+
+Pick any level on the start screen. The route preview shows the road, build pads and Town Hall. A check mark records wins for the selected team and difficulty on this browser. After a victory, Next Level keeps your team and difficulty and starts a fresh game with 20 town hearts.
+
+| Level | Route | Featured enemy | First double boss wave on defense |
+| --- | --- | --- | --- |
+| Buttonwood Meadow | Rolling bends | Mixed waves | None |
+| Peppermint Pass | Central bends | Mint Twist | 15 |
+| Honeycomb Hollow | Long straights | Spree Runner | 12 |
+| Plumdrop Peaks | Switchbacks | Ember | 10 |
+
+Each level has 15 waves. In defense mode, later levels increase enemy health growth and shorten the time between spawns. Attackers face different tower coverage along each route.
+
 ## Candy crew
 
 Open **Bosses +** between attacking waves to spend buttons on special units. You can buy multiple bosses as your budget grows. Tap a paid unit to refund it before launch. The free Brute is separate from your purchases. Defenders can open **Candy guide** to look up counters.
 
-| Character | Buttons | Defense debut | Ability |
+| Character | Buttons | Meadow debut | Ability |
 | --- | ---: | ---: | --- |
 | Gummy Blob | 85 | 7 | Heals 2% of maximum health per second unless chilled |
 | Airplane Ace | 95 | 10 | Ignores splash but takes double Ranger damage |
@@ -72,7 +85,7 @@ Includes browser-module syntax checks, tower economy, complete campaign simulati
 - `dist/characters.js`: modeled defenders, enemies, weapons, and articulation.
 - `dist/town.js`: modeled terrain, road, scenery, town hall, and build pads.
 - `dist/render.js`: WebGL scene, shadows, animation, raycasting, camera, effects, and live 3D UI previews.
-- `dist/engine.js`: combat, economy, and 15-wave campaign simulation.
+- `dist/engine.js`: combat, economy, and four 15-wave levels.
 - `dist/game.js`: UI, controls, and audio.
 - `tests-3d.mjs`, `tests.mjs`: geometry and gameplay tests.
 

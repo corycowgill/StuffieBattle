@@ -89,3 +89,10 @@ footer{min-height:0;padding:14px 8px 9px}.objective strong{color:#f0e1b9}.object
 .unit.baron{background:#d9b5ff}
 .unit.sour{background:#d3ee77}
 @media(max-width:700px){#shop,#repeat,#undo{padding:7px;font-size:11px}}
+.welcome-copy .setup{margin:12px 0}
+.level-picker{display:flex;gap:12px;align-items:center;margin:12px 0 20px}
+.level-picker #route{width:32%;height:auto;border-radius:10px;border:2px solid #bca572}
+.level-picker label{flex:1;min-width:0;font-size:13px;font-weight:bold}
+.level-picker select{width:100%;display:block;margin:4px 0;padding:8px 3px;color:#214640;background:#fff6df;border:1px solid #bea778;border-radius:9px;font:inherit;cursor:pointer}
+.level-picker small{display:block;font-weight:500}
+@media(max-width:430px){.level-picker #route{width:26%}.level-picker{gap:7px}.level-picker select{font-size:12px}}

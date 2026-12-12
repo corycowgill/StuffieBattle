@@ -1,7 +1,7 @@
 import { THREE, COLORS as C, group, part, ball, box, torus, geometry, worldPosition } from './geometry.js';
 import { createTown, createBuildPad } from './town.js';
 import { createTower, createEnemy } from './characters.js';
-import { TYPES, PADS, position } from './engine.js';
+import { TYPES, LEVELS } from './engine.js';
 
 const views = new WeakMap();
 const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -.2);
@@ -36,9 +36,9 @@ export function createRenderer(canvas){
   const target=new THREE.Vector3(0,.7,-.4),raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2();
   let yaw=.12,zoom=1,width=0,height=0,previousTime=-1,previousActors=-1,frame=0,renderTotal=0;
   const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const town=createTown();scene.add(town);
+  let map=LEVELS[0],town=createTown(map);scene.add(town);
   const table=part(scene,geometry('table',()=>new THREE.CircleGeometry(60,64)),new THREE.MeshToonMaterial({color:'#7a9990'}),[0,-1.35,0],[1,1,1],false);table.rotation.x=-Math.PI/2;table.castShadow=false;
-  const pads=PADS.map(p=>{let mesh=createBuildPad();mesh.position.copy(worldPosition(...p,.16));scene.add(mesh);return mesh;});
+  const pads=map.pads.map(p=>{let mesh=createBuildPad();mesh.position.copy(worldPosition(...p,.16));scene.add(mesh);return mesh;});
   const towers=new Map(),enemies=new Map(),shots=new Map(),effects=new Map(),ghosts=new Map();
   const ringMaterial=new THREE.MeshBasicMaterial({color:'#f6da87',transparent:true,opacity:.85,depthWrite:false,side:THREE.DoubleSide});
   const range=group(scene),rangeRing=new THREE.Mesh(new THREE.RingGeometry(.987,1,96),ringMaterial);
@@ -96,6 +96,15 @@ export function createRenderer(canvas){
   const stats={fps:60,calls:0,triangles:0};let previousFrame=performance.now(),fpsTotal=0;
   function draw(game,{hover=-1,selected=-1,inspected=null,paused=false}={}){
     const start=performance.now();fit();const time=game.time,advanced=time!==previousTime;
+    if(game.map!==map){
+      scene.remove(town);
+      disposeModel(town);
+      map=game.map;
+      town=createTown(map);
+      scene.add(town);
+      pads.forEach((pad,i)=>pad.position.copy(worldPosition(...map.pads[i],.16)));
+      previousActors=-1;
+    }
     for(let i=0;i<pads.length;i++){pads[i].visible=!game.attacking&&!game.towers.some(t=>t.pad===i);pads[i].scale.setScalar(hover===i&&selected>=0?1.065:1);}
     for(const [entity,root] of towers)if(!game.towers.includes(entity)||entity.level!==root.userData.level){scene.remove(root);disposeModel(root);towers.delete(entity);}
     for(const entity of game.towers){
@@ -111,7 +120,7 @@ export function createRenderer(canvas){
     for(const [entity,root] of enemies)if(!game.enemies.includes(entity)){scene.remove(root);scene.remove(root.userData.health);disposeModel(root.userData.health);disposeModel(root);enemies.delete(entity);}
     for(const entity of game.enemies){
       if(!enemies.has(entity))enemies.set(entity,enemyModel(entity));
-      const root=enemies.get(entity),next=position(entity.d+12);
+      const root=enemies.get(entity),next=map.position(entity.d+12);
       root.position.copy(worldPosition(entity.x,entity.y,.32));root.rotation.y=Math.atan2(next.x-entity.x,next.y-entity.y);
       walk(root,time+entity.seed,true);
       if(entity.kind==='ace')root.position.y+=.88+(reduced?0:Math.sin(time*4)*.12);
@@ -139,7 +148,7 @@ export function createRenderer(canvas){
     range.visible=false;marker.visible=Boolean(inspected);
     let selection=inspected;
     if(!selection&&selected>=0&&hover>=0&&!game.towers.some(t=>t.pad===hover)){
-      const root=ghost(selected);root.visible=true;root.position.copy(worldPosition(...PADS[hover],.2));selection={x:PADS[hover][0],y:PADS[hover][1],type:selected,level:1};
+      const root=ghost(selected);root.visible=true;root.position.copy(worldPosition(...map.pads[hover],.2));selection={x:map.pads[hover][0],y:map.pads[hover][1],type:selected,level:1};
     }
     if(selection){range.visible=true;range.position.copy(worldPosition(selection.x,selection.y,.27));range.scale.setScalar((TYPES[selection.type].range+(selection.level-1)*18)/40);ringMaterial.color.set(TYPES[selection.type].color);rangeFill.material.color.copy(ringMaterial.color);}
     if(inspected){marker.position.copy(worldPosition(inspected.x,inspected.y,3.6+(reduced?0:Math.sin(time*3)*.12)));marker.rotation.y=time;}

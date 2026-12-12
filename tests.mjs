@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {Game,TOTAL,position,PATH,PADS} from './dist/engine.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {Game,TOTAL,position,PATH,LEVELS,PICKS} from './dist/engine.js';
 test('building, duplicate pads, upgrade and selling',()=>{let g=new Game();assert.equal(g.build(0,0),true);assert.equal(g.money,250);assert.equal(g.build(1,0),false);let t=g.towers[0];assert.equal(g.upgrade(t),true);assert.equal(g.money,175);assert.equal(t.level,2);assert.equal(g.sell(t),true);assert.equal(g.money,297);assert.equal(g.towers.length,0);assert.equal(g.build(9,0),false);});
 test('path reaches town hall',()=>assert.deepEqual(position(TOTAL+100),{x:PATH.at(-1)[0],y:PATH.at(-1)[1]}));
 test('undefended enemies cause game loss',()=>{let g=new Game();for(let w=0;w<5&&g.state!=='lost';w++){g.next();for(let i=0;i<20000&&g.active;i++)g.update(.05);}assert.equal(g.state,'lost');assert.equal(g.lives,0);assert.equal(g.next(),false);});
@@ -7,7 +7,7 @@ test('frost slows enemies and upgrades stop at level three',()=>{let g=new Game(
 test('a strategy funded entirely by earned buttons can win',()=>{let g=new Game();g.build(0,0);g.build(1,1);g.build(0,3);for(let w=0;w<15;w++){for(let i of [0,1,3]){let t=g.towers.find(t=>t.pad===i);if(t)g.upgrade(t);}for(let[type,pad]of [[2,5],[3,6],[0,7],[1,8],[2,9],[3,4],[0,2]])g.build(type,pad);for(let t of g.towers)g.upgrade(t);assert.ok(g.money>=0);assert.equal(g.next(),true);for(let i=0;i<20000&&g.active;i++)g.update(.04);g.events=[];}assert.equal(g.state,'won');assert.equal(g.lives,20);});
 test('build pads stay clear of the road centerline',()=>{
   function distance(point,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(point[0]-a[0]-t*dx,point[1]-a[1]-t*dy);}
-  for(const pad of PADS){assert.ok(pad[0]>45&&pad[0]<1275&&pad[1]>140&&pad[1]<485);assert.ok(Math.min(...PATH.slice(1).map((b,i)=>distance(pad,PATH[i],b)))>70);}
+  for(const {path:PATH,pads:PADS} of LEVELS)for(const pad of PADS){assert.ok(pad[0]>45&&pad[0]<1275&&pad[1]>140&&pad[1]<485);assert.ok(Math.min(...PATH.slice(1).map((b,i)=>distance(pad,PATH[i],b)))>70);}
 });
 
 function playWave(game){
@@ -385,4 +385,51 @@ test('candy abilities have distinct counters',()=>{
   blob.slow=2;
   g.update(.05);
   assert.equal(blob.hp,before);
+});
+
+test('each level follows its own road, pads and boss schedule',()=>{
+  assert.equal(new Set(LEVELS.map(m=>m.total)).size,LEVELS.length);
+  for(const map of LEVELS){
+    const g=new Game('defend','medium',map);
+    assert.ok(g.build(0,1));
+    assert.deepEqual([g.towers[0].x,g.towers[0].y],map.pads[1]);
+    assert.equal(map.pads.length,10);
+    let d=0;
+    for(const [i,[x,y]] of map.path.entries()){
+      if(i)d+=map.lengths[i-1];
+      const p=map.position(d);
+      assert.ok(Math.hypot(p.x-x,p.y-y)<1e-6);
+    }
+    assert.deepEqual(map.position(map.total+1),{x:1154,y:173});
+    g.wave=14;
+    const order=g.preview();
+    assert.equal(order[7],map.bosses.at(-1));
+    if(map.signature){
+      assert.equal(order[0],map.signature);
+      assert.equal(order[18],map.bosses[0]);
+    }
+  }
+});
+
+test('all levels are winnable by both teams on Hard using earned buttons',()=>{
+  for(const map of LEVELS)for(const side of ['attack','defend']){
+    const g=new Game(side,'hard',map);
+    if(!g.attacking){
+      g.build(0,0);
+      g.build(1,1);
+      g.build(0,3);
+    }
+    for(let i=0;i<15&&g.state==='ready';i++){
+      if(g.attacking){
+        while(g.recruit(PICKS[g.queue.length%PICKS.length])){}
+      }else{
+        for(const t of g.towers)g.upgrade(t);
+        for(const [type,pad] of [[2,5],[3,6],[0,7],[1,8],[2,9],[3,4],[0,2]])g.build(type,pad);
+        for(const t of g.towers)g.upgrade(t);
+      }
+      assert.ok(g.money>=0);
+      playWave(g);
+    }
+    assert.equal(g.state,'won',map.name+' '+side);
+  }
 });

@@ -1,4 +1,4 @@
-import {PATH,PADS,TYPES,PICKS,RAIDERS} from './engine.js';
+import {LEVELS,TYPES,PICKS,RAIDERS} from './engine.js';
 
 const colors={dust:'#bc94dc',sock:'#f2cb77',shell:'#63c9bc',ember:'#f48b57',brute:'#bd7959'};
 const ink='#304c43';
@@ -79,7 +79,7 @@ export function portraits(container,attack){
     pal(icon.getContext('2d'),75,88,48,attack?colors[PICKS[i]]:TYPES[i].color,attack?PICKS[i]:i);
   });
 }
-export function meadow(canvas){
+export function meadow(canvas,map=LEVELS[0]){
   canvas.width=1980;
   canvas.height=930;
   const c=canvas.getContext('2d');
@@ -91,11 +91,11 @@ export function meadow(canvas){
   field.height=canvas.height;
   const bg=field.getContext('2d');
   bg.scale(1.5,1.5);
-  bg.fillStyle='#a6c987';
+  bg.fillStyle=map.tiles[0];
   bg.fillRect(0,0,1320,620);
   for(let i=0;i<480;i++){
     const x=i*347%1320,y=i*i*31%619;
-    disc(bg,x,y,2+i%4,i%5?'#97bf7c':'#fff1ae','transparent');
+    disc(bg,x,y,2+i%4,i%5?map.tiles[1]:'#fff1ae','transparent');
   }
   for(let i=0;i<65;i++){
     const x=i*83%1320,y=i%2?560+i*37%76:i*37%72;
@@ -104,8 +104,8 @@ export function meadow(canvas){
   }
   bg.lineJoin=bg.lineCap='round';
   bg.beginPath();
-  for(const [x,y] of PATH)bg.lineTo(x,y);
-  for(const [width,color] of [[82,'#799b65'],[73,'#ca9867'],[64,'#f1cd91'],[3,'#fff3cc']]){
+  for(const [x,y] of map.path)bg.lineTo(x,y);
+  for(const [width,color] of [[82,'#799b65'],[73,'#ca9867'],[64,map.lane],[3,'#fff3cc']]){
     if(width===3)bg.setLineDash([10,12]);
     bg.strokeStyle=color;
     bg.lineWidth=width;
@@ -122,9 +122,9 @@ export function meadow(canvas){
   function draw(game,{inspected,selected,hover}){
     c.drawImage(field,0,0,1320,620);
     const focus=inspected||(!game.attacking&&selected>=0&&hover>=0?{type:selected,pad:hover,level:1}:null);
-    if(focus)disc(c,...PADS[focus.pad],TYPES[focus.type].range+18*(focus.level-1),'#ffffed33','#fff6cf');
+    if(focus)disc(c,...map.pads[focus.pad],TYPES[focus.type].range+18*(focus.level-1),'#ffffed33','#fff6cf');
     c.font='bold 32px sans-serif';
-    if(!game.attacking)PADS.forEach(([x,y],i)=>{
+    if(!game.attacking)map.pads.forEach(([x,y],i)=>{
       disc(c,x,y,34,i===hover?'#fff7d7':'#ead399','#886e4a');
       c.fillStyle=ink;c.fillText('+',x,y);
     });

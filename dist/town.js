@@ -1,5 +1,5 @@
 import { THREE, COLORS as C, group, part, ball, box, cylinder, torus, cone, stroke, rod, button, cushion, batch, worldPosition, toon } from './geometry.js';
-import { PATH, PADS } from './engine.js';
+import { LEVELS } from './engine.js';
 
 function roof(parent, color, width, depth, height, y) {
   const w=width/2,d=depth/2;
@@ -80,7 +80,7 @@ function portal(parent){
   const star=part(root,new THREE.ExtrudeGeometry(shape,{depth:.05,bevelEnabled:false}),C.gold,[0,2.12,0]);star.rotation.x=-Math.PI/2;
   for(const side of[-1,1])for(let i=0;i<8;i++)rod(root,C.cream,[side*.96,.3+i*.21,.9],[side*.96+.05,.34+i*.21,.9],.012,4);
 }
-function distanceToRoad(x,z){
+function distanceToRoad(x,z,PATH){
   const p=new THREE.Vector2(x,z);let min=Infinity;
   for(let i=1;i<PATH.length;i++){
     const a=worldPosition(...PATH[i-1]),b=worldPosition(...PATH[i]);const v=new THREE.Vector2(b.x-a.x,b.z-a.z),offset=p.clone().sub(new THREE.Vector2(a.x,a.z));
@@ -88,7 +88,7 @@ function distanceToRoad(x,z){
   }
   return min;
 }
-function road(parent){
+function road(parent,{path:PATH,lane:color}){
   const lane=group(parent),points=PATH.map(p=>worldPosition(...p,.2)),left=[],right=[];
   for(let i=0;i<points.length;i++){
     const prev=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)],dir=next.clone().sub(prev).normalize();
@@ -97,7 +97,7 @@ function road(parent){
   const contour=[...left,...[...right].reverse()].map(p=>new THREE.Vector2(p.x,-p.z));
   const shape=new THREE.Shape(contour);shape.closePath();
   const mesh=new THREE.ExtrudeGeometry(shape,{depth:.06,bevelEnabled:true,bevelThickness:.018,bevelSize:.035,bevelSegments:2,steps:1});mesh.rotateX(-Math.PI/2);
-  part(lane,mesh,'#eac77b',[0,.18,0],[1,1,1],false);
+  part(lane,mesh,color,[0,.18,0],[1,1,1],false);
   stroke(lane,'#c7a665',left.map(p=>[p.x,.24,p.z]),.045,100);stroke(lane,'#fff0b4',right.map(p=>[p.x,.24,p.z]),.035,100);
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],dir=b.clone().sub(a),length=dir.length();dir.normalize();const normal=new THREE.Vector3(-dir.z,0,dir.x);
@@ -105,16 +105,16 @@ function road(parent){
   }
   lane.traverse(mesh=>{if(mesh.isMesh)mesh.castShadow=false;});
 }
-export function createTown(){
+export function createTown(map=LEVELS[0]){
   const root=group();
   cushion(root,'#7e6854',0,-.65,0,35,1.25,18.7,.3);
-  cushion(root,'#a5b17d',0,-.14,0,34.7,.35,18.4,.18);
+  cushion(root,map.tiles[2],0,-.14,0,34.7,.35,18.4,.18);
   for(let iz=0;iz<5;iz++)for(let ix=0;ix<10;ix++){
     const x=-15.75+ix*3.5,z=-7.2+iz*3.6;
-    cushion(root,(ix+iz)%3===0?'#a3bc80':(ix+iz)%2?'#8eac73':'#98b57a',x,.075,z,3.46,.16,3.55,.06,false);
+    cushion(root,map.tiles[(ix+iz)%3],x,.075,z,3.46,.16,3.55,.06,false);
     for(let k=0;k<7;k++)rod(root,'#c1ca92',[x-1.45+k*.44,.165,z+1.65],[x-1.3+k*.44,.165,z+1.65],.013,4);
   }
-  road(root);
+  road(root,map);
   townHall(root);portal(root);
   cottage(root,-11,-6.7,'#dc8c76',.85,.12);cottage(root,-4,-7,'#5b929b',1.05,-.12);cottage(root,4.5,-7.3,'#c67972',.8,.12);
   cottage(root,-11,7,'#5c9497',.9,-.2);cottage(root,-2.7,7.3,'#d98c76',.75,.12);cottage(root,11.6,7.4,'#5c9497',.85,-.1);
@@ -127,7 +127,7 @@ export function createTown(){
   fence(root,[[-16,0,-8.5],[9,0,-8.5]]);fence(root,[[-16,0,8.7],[16,0,8.7]]);
   for(let i=0;i<65;i++){
     const x=Math.sin(i*77.31)*15.7,z=Math.sin(i*29.7+2)*7.5;
-    if(distanceToRoad(x,z)<1.6||PADS.some(p=>worldPosition(...p).distanceTo(new THREE.Vector3(x,0,z))<1.5)||Math.abs(z)>6.1)continue;
+    if(distanceToRoad(x,z,map.path)<1.6||map.pads.some(p=>worldPosition(...p).distanceTo(new THREE.Vector3(x,0,z))<1.5)||Math.abs(z)>6.1)continue;
     flower(root,x,z,[C.coral,'#e5c66d','#b8a0c9'][i%3],.7+(i%3)*.15);
     if(i%5===0){const cap=ball(root,'#ce7a70',x+.35,.32,z+.2,.17,.11,.17);cylinder(root,C.cream,x+.35,.22,z+.2,.05,.06,.2,8,false);}
   }

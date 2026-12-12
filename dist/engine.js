@@ -1,8 +1,40 @@
 export const TYPES=[{name:'Button Blaster',short:'BLASTER',role:'Splash damage',cost:100,range:170,damage:26,rate:1.15,color:'#ed9b5f',splash:65},{name:'Bunny Ranger',short:'RANGER',role:'Long range',cost:125,range:240,damage:32,rate:.85,color:'#8bc47b'},{name:'Frost Flipper',short:'FROST',role:'Chills enemies',cost:150,range:145,damage:8,rate:.75,color:'#95e1ef',slow:true},{name:'Stitch Engineer',short:'ENGINEER',role:'Rapid fire',cost:175,range:155,damage:11,rate:.19,color:'#ffd477'}];
 export const PATH=[[72,254],[113,267],[159,274],[205,311],[256,350],[449,354],[485,344],[529,293],[572,244],[602,240],[724,241],[766,270],[822,337],[869,370],[1009,373],[1045,351],[1075,298],[1107,245],[1150,219],[1154,173]];
 export const PADS=[[205,210],[355,270],[410,455],[555,380],[675,155],[715,365],[900,275],[950,465],[1165,335],[1130,435]];
-export const LENGTHS=PATH.slice(1).map((p,i)=>Math.hypot(p[0]-PATH[i][0],p[1]-PATH[i][1]));export const TOTAL=LENGTHS.reduce((a,b)=>a+b,0);
-export function position(distance){let d=distance;for(let i=0;i<LENGTHS.length;i++){if(d<=LENGTHS[i]){let t=Math.max(0,d/LENGTHS[i]);return{x:PATH[i][0]+(PATH[i+1][0]-PATH[i][0])*t,y:PATH[i][1]+(PATH[i+1][1]-PATH[i][1])*t};}d-=LENGTHS[i];}return{x:PATH.at(-1)[0],y:PATH.at(-1)[1]};}
+function level(name,terrain,lane,tiles,path,pads,signature,bosses){
+  const lengths=path.slice(1).map(([x,y],i)=>Math.hypot(x-path[i][0],y-path[i][1]));
+  const total=lengths.reduce((a,b)=>a+b,0);
+  function position(distance){
+    let d=Math.max(0,distance);
+    for(let i=0;i<lengths.length;i++){
+      if(d<=lengths[i]){
+        const [x,y]=path[i],t=d/lengths[i];
+        return {x:x+(path[i+1][0]-x)*t,y:y+(path[i+1][1]-y)*t};
+      }
+      d-=lengths[i];
+    }
+    const [x,y]=path.at(-1);
+    return {x,y};
+  }
+  return {name,terrain,lane,tiles,path,pads,signature,bosses,lengths,total,position};
+}
+export const LEVELS=[
+  level('Buttonwood Meadow','Rolling bends · Mixed waves','#eac77b',['#a3bc80','#8eac73','#98b57a'],
+    PATH,PADS,null,['brute','blob','ace','sour','baron']),
+  level('Peppermint Pass','Central bends · Mint Twist packs','#fff1dd',['#a6d9cf','#75b7b6','#93cace'],
+    [[72,254],[205,254],[270,210],[420,210],[484,259],[485,374],[536,419],[728,419],[792,369],[800,242],[850,200],[987,200],[1055,263],[1110,263],[1154,219],[1154,173]],
+    [[185,358],[340,310],[413,413],[595,311],[587,205],[715,302],[913,303],[845,450],[1065,373],[1165,362]],
+    'mint',['blob','baron','brute','ace','sour']),
+  level('Honeycomb Hollow','Long straights · Spree Runner rushes','#ffde99',['#ddb471','#ca925a','#e6c187'],
+    [[72,254],[169,254],[241,380],[302,409],[490,409],[554,355],[628,211],[684,188],[831,188],[915,315],[980,350],[1068,350],[1154,238],[1154,173]],
+    [[160,397],[335,302],[446,298],[633,372],[516,184],[749,282],[858,400],[981,248],[1065,460],[1190,328]],
+    'spree',['ace','sour','baron','blob','brute']),
+  level('Plumdrop Peaks','Switchbacks · Frost-proof Ember waves','#f8cdbc',['#bea7df','#9783bf','#ac98d1'],
+    [[72,254],[156,254],[279,405],[346,405],[480,211],[546,211],[689,406],[765,406],[906,231],[964,231],[1043,337],[1101,337],[1154,250],[1154,173]],
+    [[156,397],[309,267],[431,434],[532,352],[674,232],[747,276],[918,363],[1030,453],[1061,198],[1190,408]],
+    'ember',['sour','brute','blob','baron','ace'])
+];
+export const {lengths:LENGTHS,total:TOTAL,position}=LEVELS[0];
 export const RAIDERS = {
   dust: {short:'Dust', role:'Cheap swarm', cost:10, hp:45, speed:48, reward:10},
   sock: {short:'Sock', role:'Fast runner', cost:18, hp:62, speed:72, reward:13},
@@ -19,7 +51,7 @@ export const RAIDERS = {
 export const PICKS = ['dust','sock','shell','ember'];
 export const SPECIALS=['blob','ace','baron','sour','brute','spree','mint'];
 const roster=[...PICKS,...SPECIALS];
-const bosses={5:'brute',7:'blob',10:'ace',12:'sour',15:'baron'};
+const bossWaves=[5,7,10,12,15];
 const difficultyScale = {easy:.78, medium:1, hard:1.25};
 
 const powers={
@@ -34,7 +66,9 @@ const powers={
 };
 
 export class Game{
-constructor(team='defend', difficulty='medium'){
+constructor(team='defend', difficulty='medium',map=LEVELS[0]){
+this.map=map;
+this.chapter=LEVELS.indexOf(map);
 this.attacking=team==='attack';
 this.powers=this.attacking?powers.attack:powers.defend;
 this.power=null;
@@ -95,8 +129,8 @@ repeat(){
   for(const kind of this.lastOrder)this.recruit(kind);
   return true;
 }
-build(type,pad){const def=TYPES[type];if(this.attacking||!def||!PADS[pad]||this.towers.some(t=>t.pad===pad)||this.money<def.cost||['won','lost'].includes(this.state))return false;this.money-=def.cost;this.place(type,pad);return true;}
-place(type,pad){const def=TYPES[type];this.towers.push({type,pad,x:PADS[pad][0],y:PADS[pad][1],level:1,cooldown:0,spent:def.cost,recoil:0});return true;}
+build(type,pad){const def=TYPES[type];if(this.attacking||!def||!this.map.pads[pad]||this.towers.some(t=>t.pad===pad)||this.money<def.cost||['won','lost'].includes(this.state))return false;this.money-=def.cost;this.place(type,pad);return true;}
+place(type,pad){const def=TYPES[type];this.towers.push({type,pad,x:this.map.pads[pad][0],y:this.map.pads[pad][1],level:1,cooldown:0,spent:def.cost,recoil:0});return true;}
 upgradeCost(t){return Math.round(TYPES[t.type].cost*(t.level===1?.75:1.2));}
 upgrade(t){if(this.attacking||!this.towers.includes(t)||t.level>=3||this.money<this.upgradeCost(t))return false;let cost=this.upgradeCost(t);this.money-=cost;t.spent+=cost;t.level++;return true;}
 sell(t){if(this.attacking||!this.towers.includes(t))return false;this.money+=Math.floor(t.spent*.7);this.towers.splice(this.towers.indexOf(t),1);return true;}
@@ -106,6 +140,7 @@ get bonusSlot(){
 preview(){
   const wave=this.wave+1;
   const order=this.attacking?[...this.queue]:Array.from({length:7+wave*2},(_,i)=>{
+    if(this.map.signature&&wave>=2&&i%6===0)return this.map.signature;
     if(wave>=5&&i%9===5)return 'mint';
     if(wave>=3&&i%8===1)return 'spree';
     if(wave>=6&&i%7===4)return 'ember';
@@ -113,7 +148,11 @@ preview(){
     return wave>=3&&i%4===2?'sock':'dust';
   });
   if(this.bonusSlot>=0)order.splice(this.bonusSlot,0,'brute');
-  if(!this.attacking&&bosses[wave])order[7]=bosses[wave];
+  const boss=this.map.bosses[bossWaves.indexOf(wave)];
+  if(!this.attacking&&boss){
+    order[7]=boss;
+    if(wave>=[Infinity,15,12,10][this.chapter])order[18]=this.map.bosses[0];
+  }
   return order;
 }
 next(){
@@ -132,12 +171,12 @@ next(){
 }
 spawnEnemy(kind){
   const unit=RAIDERS[kind];
-  if(unit.boss)this.events.push({type:'boss',kind,x:PATH[0][0]});
+  if(unit.boss)this.events.push({type:'boss',kind,x:this.map.path[0][0]});
   const factor=this.attacking?1.32/Math.sqrt(this.scale):this.scale;
-  const hp=unit.hp*factor*Math.pow(this.attacking?1.42-.12*this.scale:1.155,this.wave-1);
-  this.enemies.push({...position(0),kind,boss:!!unit.boss,hp,max:hp,d:0,speed:unit.speed*Math.sqrt(factor),
+  const hp=unit.hp*factor*Math.pow(this.attacking?1.42-.12*this.scale:1.155+.015*this.chapter,this.wave-1);
+  this.enemies.push({...this.map.position(0),kind,boss:!!unit.boss,hp,max:hp,d:0,speed:unit.speed*Math.sqrt(factor),
     reward:this.attacking?0:unit.reward,slow:0,flash:0,seed:this.time});
-  this.spawn=this.attacking?.48:Math.max(.35,.95-this.wave*.025);
+  this.spawn=this.attacking?.48:Math.max(.35,.95-this.wave*(.025+.002*this.chapter));
 }
 damage(e,n,type){
   if(e.hp<=0)return;
@@ -153,7 +192,7 @@ const pace=chilled?.3:e.slow>0?.45:1;
 if(e.kind==='blob'&&!chilled&&!e.slow)e.hp=Math.min(e.max,e.hp+e.max*.02*dt);
 const frenzy=e.kind==='sour'&&e.hp<e.max/2?1.5:1;
 e.d+=e.speed*frenzy*pace*(this.boosting('rush')?1.5:1)*dt;
-Object.assign(e,position(e.d));if(e.d>=TOTAL){this.arrivals++;e.hp=0;this.lives-=e.boss?3:1;this.events.push({type:'leak'});}}
+Object.assign(e,this.map.position(e.d));if(e.d>=this.map.total){this.arrivals++;e.hp=0;this.lives-=e.boss?3:1;this.events.push({type:'leak'});}}
 this.enemies=this.enemies.filter(e=>e.hp>0);if(this.lives<=0){this.lives=0;this.state=this.attacking?'won':'lost';this.active=false;return;}
 for(const t of this.towers){t.cooldown-=dt*(this.boosting('rapid')?1.6:1);t.recoil=Math.max(0,t.recoil-dt*4);let def=TYPES[t.type],range=def.range+(t.level-1)*18,targets=this.enemies.filter(e=>Math.hypot(e.x-t.x,e.y-t.y)<range).sort((a,b)=>b.d-a.d);if(t.cooldown<=0&&targets.length){let e=targets[0];t.cooldown=def.rate/(1+(t.level-1)*.18);t.recoil=1;this.shots.push({x:t.x,y:t.y,startX:t.x,startY:t.y,target:e,speed:t.type===1?650:490,damage:def.damage*Math.pow(1.6,t.level-1),type:t.type,color:def.color});this.events.push({type:'shoot',tower:t.type,x:t.x});}}
 for(const s of this.shots){let e=s.target,dx=e.x-s.x,dy=e.y-s.y,d=Math.hypot(dx,dy);if(d<s.speed*dt+8){s.hit=true;

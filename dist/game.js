@@ -1,6 +1,6 @@
 import {createEffects,shots} from './effects.js';
 import {soundtrack} from './music.js';
-import {Game,PICKS,SPECIALS,RAIDERS,TYPES,PADS} from './engine.js';import {createRenderer,worldPoint,createModelPreviews,createWelcomeModel} from './render.js';
+import {Game,PICKS,SPECIALS,RAIDERS,TYPES,LEVELS} from './engine.js';import {createRenderer,worldPoint,createModelPreviews,createWelcomeModel} from './render.js';
 const $=s=>document.querySelector(s),canvas=$('#game');let draw;
 import {meadow,portraits,candyIcon} from './meadow.js';
 let game=new Game();
@@ -182,8 +182,8 @@ $('#repeat').onclick=()=>{if(!paused&&game.repeat()){sound("select");updateUI();
 $('#undo').onclick=()=>{if(!paused&&game.undo()){sound("undo");updateUI();}};
 if(!flat)createWelcomeModel(document.querySelector('.welcome-art'));function showInspector(){if(!inspected){$('#inspector').hidden=true;return;}let t=inspected,def=TYPES[t.type];$('#inspector').hidden=false;$('#inspector').innerHTML=`<button class="close" aria-label="Close tower details">×</button><h3>${def.name}</h3><small>LEVEL ${t.level} / 3 · ${def.role}</small><p>Damage ${Math.round(def.damage*Math.pow(1.6,t.level-1))} · Range ${def.range+(t.level-1)*18}<br>${t.type===2?'Chills nearby enemies by 55%.':t.type===0?'Button blasts damage nearby enemies.':'Targets the enemy closest to town.'}</p><button class="action upgrade" ${t.level>=3||game.money<game.upgradeCost(t)?'disabled':''}>${t.level>=3?'FULLY STITCHED ★★★':`UPGRADE · ✿ ${game.upgradeCost(t)}`}</button><button class="action sell">SELL · ✿ ${Math.floor(t.spent*.7)}</button>`;$('#inspector .close').onclick=()=>{inspected=null;showInspector();};$('#inspector .upgrade').onclick=()=>{if(game.upgrade(t)){sound('upgrade',t.x);toast('A stronger stitch! Defender upgraded.');showInspector();updateUI();}};$('#inspector .sell').onclick=()=>{game.sell(t);inspected=null;showInspector();updateUI();sound('sell',t.x);};}
 function coords(e){return flat?draw.point(e):worldPoint(canvas,e);}
-function padAt(p){let best=-1,dist=Infinity;PADS.forEach(([x,y],i)=>{let d=Math.hypot(x-p.x,(y-p.y)*1.3);if(d<55&&d<dist){best=i;dist=d;}});return best;}
-canvas.addEventListener('pointermove',e=>{hover=padAt(coords(e));canvas.style.cursor=hover>=0?'pointer':'default';});canvas.addEventListener('pointerleave',()=>hover=-1);canvas.addEventListener('click',e=>{if(game.attacking||!started||paused||['won','lost'].includes(game.state))return;let p=coords(e),i=padAt(p),t=draw.pickTower(e)||game.towers.find(t=>t.pad===i);if(t){selected=-1;inspected=t;showInspector();updateUI();return;}if(i<0){inspected=null;showInspector();return;}if(selected<0){toast('Choose a plush pal below first.');return;}if(game.build(selected,i)){sound('build',PADS[i][0]);toast(`${TYPES[selected].name} reporting for cuddly duty!`);selected=-1;updateUI();}else toast('You need more buttons for that defender.');});
+function padAt(p){let best=-1,dist=Infinity;game.map.pads.forEach(([x,y],i)=>{let d=Math.hypot(x-p.x,(y-p.y)*1.3);if(d<55&&d<dist){best=i;dist=d;}});return best;}
+canvas.addEventListener('pointermove',e=>{hover=padAt(coords(e));canvas.style.cursor=hover>=0?'pointer':'default';});canvas.addEventListener('pointerleave',()=>hover=-1);canvas.addEventListener('click',e=>{if(game.attacking||!started||paused||['won','lost'].includes(game.state))return;let p=coords(e),i=padAt(p),t=draw.pickTower(e)||game.towers.find(t=>t.pad===i);if(t){selected=-1;inspected=t;showInspector();updateUI();return;}if(i<0){inspected=null;showInspector();return;}if(selected<0){toast('Choose a plush pal below first.');return;}if(game.build(selected,i)){sound('build',game.map.pads[i][0]);toast(`${TYPES[selected].name} reporting for cuddly duty!`);selected=-1;updateUI();}else toast('You need more buttons for that defender.');});
 function next(){if(paused){toast('Resume the game to start a wave.');return;}if(started&&game.next()){sound('wave');toast(game.attacking?'Your wave is on the move!':'Wave '+game.wave+' is on the move!');updateUI();}}
 $('#next').onclick=next;$('#speed').onclick=()=>{speed=speed===1?2:speed===2?3:1;$('#speed').textContent=speed+'×';};function togglePause(){if(!started||['won','lost'].includes(game.state)||!$('#overlay').hidden)return;paused=!paused;if(!paused)unlockAudio();else effects?.stop();document.querySelector('#field').classList.toggle('paused',paused);$('#pause').textContent=paused?'▶':'Ⅱ';$('#pause').setAttribute('aria-label',paused?'Resume game':'Pause game');updateUI();}$('#pause').onclick=togglePause;
 for(const id of ['music','sound']){
@@ -200,13 +200,64 @@ for(const id of ['music','sound']){
   };
 }
 
+function progressKey(team,difficulty,index){
+  return `stuffy.win.${team}.${difficulty}.${index}`;
+}
+function refreshLevels(){
+  const picker=$('#level');
+  const index=Math.max(0,picker.selectedIndex);
+  picker.replaceChildren(...LEVELS.map((map,i)=>{
+    let won=false;
+    try{won=localStorage.getItem(progressKey($('#team').value,$('#difficulty').value.toLowerCase(),i))==='1';}catch{}
+    return new Option(`${i+1}. ${map.name}${won?' ✓':''}`,i);
+  }));
+  picker.selectedIndex=index;
+  previewLevel();
+}
+function previewLevel(){
+  const map=LEVELS[$('#level').selectedIndex];
+  $('#terrain').textContent=map.terrain;
+  const c=$('#route').getContext('2d');
+  c.setTransform(300/1320,0,0,126/620,0,0);
+  c.fillStyle=map.tiles[1];
+  c.fillRect(0,0,1320,620);
+  c.beginPath();
+  for(const [x,y] of map.path)c.lineTo(x,y);
+  c.lineCap=c.lineJoin='round';
+  c.strokeStyle=map.lane;
+  c.lineWidth=62;
+  c.stroke();
+  for(const [x,y] of map.pads){
+    c.beginPath();c.arc(x,y,30,0,Math.PI*2);c.fillStyle='#244b40';c.fill();
+  }
+  c.fillStyle='#b65146';
+  c.fillRect(1104,84,100,100);
+}
+$('#level').onchange=previewLevel;
+$('#difficulty').onchange=refreshLevels;
+refreshLevels();
 $('#team').onchange=()=>{
+  refreshLevels();
   $('#intro').textContent=$('#team').value==='attack'?'Choose your attackers in order. Take all 20 town hearts within 15 waves.':'Place defenders and protect the town for 15 waves.';
 };
+function startLevel(index,team,difficulty){
+  game=new Game(team,difficulty,LEVELS[index]);
+  if(flat)draw=meadow(canvas,game.map);
+  else draw.resetView();
+  selected=hover=-1;
+  inspected=null;
+  showInspector();
+  terminal=paused=false;
+  speed=1;
+  $('#speed').textContent='1×';
+  $('.location span').textContent=(`Level ${index+1} · ${team} · ${difficulty}`).toUpperCase();
+  $('.location strong').textContent=game.map.name;
+  $('.location small').textContent=game.map.terrain;
+  $('#overlay').hidden=true;
+}
 function begin(){
   if(started)return;
-  game=new Game($('#team').value,$('#difficulty').value.toLowerCase());
-  $('.location span').textContent=($('#team').value+' · '+game.difficulty).toUpperCase();
+  startLevel($('#level').selectedIndex,$('#team').value,$('#difficulty').value.toLowerCase());
   $('#lineup').hidden=false;
   game.powers.forEach((power,i)=>{
     const button=$('#power'+i);
@@ -218,7 +269,7 @@ function begin(){
   if(game.attacking){
     $('.objective strong').textContent='Reach Town Hall';
     $('#hint').textContent='Take all 20 hearts in 15 waves.';
-    $('.location small').textContent='Every arrival costs town hearts.';
+
     $('#cards').setAttribute('aria-label','Recruit attackers');
     canvas.setAttribute('aria-label','Battlefield. Queue attackers below and send a wave.');
   }
@@ -245,9 +296,28 @@ if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
   if(e.code==='KeyQ')usePower(0);
   if(e.code==='KeyE')usePower(1);
 }});document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused&&$('#overlay').hidden)togglePause();});
-function finish(){terminal=true;effects?.stop();syncMusic();let won=game.state==='won';sound(won?'victory':'defeat');const message=game.attacking?(won?'Your crew took the last heart!':'The town held out for 15 waves.'):(won?'Buttonwood is safe!':'The raiders reached Town Hall.');
-dialog(`<div class="big-icon">${won?'🏆':'🧸'}</div><h2>${won?'Victory!':'Try again'}</h2><p>${message}<br>${recap()}<br>${game.lives} town hearts left</p><button id="restart">PLAY AGAIN ➜</button>`);
-$('#restart').onclick=()=>location.reload();}
+function finish(){
+  terminal=true;
+  effects?.stop();
+  syncMusic();
+  const won=game.state==='won',index=LEVELS.indexOf(game.map);
+  const team=game.attacking?'attack':'defend';
+  if(won){
+    try{localStorage.setItem(progressKey(team,game.difficulty,index),'1');}catch{}
+  }
+  sound(won?'victory':'defeat');
+  const next=won&&index+1<LEVELS.length;
+  dialog(`<div class="big-icon">${won?'🏆':'🧸'}</div>
+    <h2>${game.map.name}</h2><p>${won?'Victory!':'Try again'} · ${recap()}<br>${game.lives} town hearts left</p>
+    <button id="advance">${next?'NEXT LEVEL · '+LEVELS[index+1].name:'REPLAY LEVEL'}</button>
+    <button id="restart">CHOOSE LEVEL</button>`);
+  $('#advance').onclick=()=>{
+    startLevel(next?index+1:index,team,game.difficulty);
+    sound('clear');
+    updateUI();
+  };
+  $('#restart').onclick=()=>location.reload();
+}
 function loop(ts){let dt=Math.min((ts-last)/1000,.05);last=ts;if(started&&!paused&&$('#overlay').hidden){for(let i=0;i<speed;i++)game.update(dt);for(const ev of game.events)battleSound(ev);game.events=[];if(frame%8===0){updateUI();if(inspected&&$('#inspector .upgrade'))$('#inspector .upgrade').disabled=inspected.level>=3||game.money<game.upgradeCost(inspected);}if(!terminal&&['won','lost'].includes(game.state))finish();}draw(game,{hover,selected,inspected,paused,started});frame++;requestAnimationFrame(loop);}
 const playButton=document.querySelector('#play');playButton.disabled=false;
 document.querySelector('#orbitLeft').onclick=()=>draw.orbit(-.22);
@@ -255,4 +325,4 @@ document.querySelector('#orbitRight').onclick=()=>draw.orbit(.22);
 document.querySelector('#resetView').onclick=()=>draw.resetView();
 document.querySelector('#zoomIn').onclick=()=>draw.zoom(.15);
 document.querySelector('#zoomOut').onclick=()=>draw.zoom(-.15);
-updateUI();requestAnimationFrame(loop);window.stuffy={get game(){return game;},select,next,begin,project:draw.project,get paused(){return paused;}};
+updateUI();requestAnimationFrame(loop);window.stuffy={get game(){return game;},select,next,begin,get project(){return draw.project;},get paused(){return paused;}};
