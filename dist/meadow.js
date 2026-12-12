@@ -1,0 +1,126 @@
+import {PATH,PADS,TYPES,PICKS} from './engine.js';
+
+const colors={dust:'#bc94dc',sock:'#f2cb77',shell:'#63c9bc',ember:'#f48b57',brute:'#bd7959'};
+const ink='#304c43';
+function disc(c,x,y,r,fill,stroke=ink,width=3){
+  c.beginPath();
+  c.arc(x,y,r,0,2*Math.PI);
+  c.fillStyle=fill;
+  c.fill();
+  c.strokeStyle=stroke;
+  c.lineWidth=width;
+  c.stroke();
+}
+function pal(c,x,y,r,color,kind){
+  c.save();
+  c.translate(x,y);
+  c.scale(r/30,r/30);
+  disc(c,2,6,31,'#28483844','transparent');
+  for(const side of [-1,1]){
+    if(kind==='dust'||kind===1){
+      c.save();
+      c.translate(16*side,-26);
+      c.rotate(.3*side);
+      c.scale(.65,1.6);
+      disc(c,0,-5,12,color);
+      c.restore();
+    }else disc(c,side*21,-20,11,color);
+  }
+  disc(c,0,0,30,color);
+  c.setLineDash([3,4]);
+  disc(c,0,0,25,'transparent','#fff4ceaa',1.5);
+  c.setLineDash([]);
+  for(const side of [-1,1]){
+    disc(c,side*11,-4,5,ink);
+    disc(c,side*11-1,-6,1.8,'white','transparent');
+    disc(c,side*16,6,4,'#e6776a','transparent');
+  }
+  disc(c,0,8,8,'#ffebc4','transparent');
+  disc(c,0,5,3,ink,'transparent');
+  c.restore();
+}
+export function portraits(container,attack){
+  container.querySelectorAll('.portrait').forEach((slot,i)=>{
+    const icon=document.createElement('canvas');
+    icon.width=icon.height=150;
+    slot.append(icon);
+    pal(icon.getContext('2d'),75,88,48,attack?colors[PICKS[i]]:TYPES[i].color,attack?PICKS[i]:i);
+  });
+}
+export function meadow(canvas){
+  canvas.width=1980;
+  canvas.height=930;
+  const c=canvas.getContext('2d');
+  c.scale(1.5,1.5);
+  c.textAlign='center';
+  c.textBaseline='middle';
+  const field=document.createElement('canvas');
+  field.width=canvas.width;
+  field.height=canvas.height;
+  const bg=field.getContext('2d');
+  bg.scale(1.5,1.5);
+  bg.fillStyle='#a6c987';
+  bg.fillRect(0,0,1320,620);
+  for(let i=0;i<480;i++){
+    const x=i*347%1320,y=i*i*31%619;
+    disc(bg,x,y,2+i%4,i%5?'#97bf7c':'#fff1ae','transparent');
+  }
+  for(let i=0;i<65;i++){
+    const x=i*83%1320,y=i%2?560+i*37%76:i*37%72;
+    disc(bg,x,y,45,'#497e60','#37684e');
+    disc(bg,x-8,y-10,34,'#639664','transparent');
+  }
+  bg.lineJoin=bg.lineCap='round';
+  bg.beginPath();
+  for(const [x,y] of PATH)bg.lineTo(x,y);
+  for(const [width,color] of [[82,'#799b65'],[73,'#ca9867'],[64,'#f1cd91'],[3,'#fff3cc']]){
+    if(width===3)bg.setLineDash([10,12]);
+    bg.strokeStyle=color;
+    bg.lineWidth=width;
+    bg.stroke();
+  }
+  bg.setLineDash([]);
+  bg.fillStyle='#fff0c7';
+  bg.fillRect(1110,110,88,68);
+  bg.fillStyle='#b85042';
+  bg.beginPath();
+  bg.moveTo(1094,117);bg.lineTo(1154,63);bg.lineTo(1214,117);bg.fill();
+  bg.font='bold 40px sans-serif';
+  bg.fillText('♥',1137,161);
+  function draw(game,{inspected,selected,hover}){
+    c.drawImage(field,0,0,1320,620);
+    const focus=inspected||(!game.attacking&&selected>=0&&hover>=0?{type:selected,pad:hover,level:1}:null);
+    if(focus)disc(c,...PADS[focus.pad],TYPES[focus.type].range+18*(focus.level-1),'#ffffed33','#fff6cf');
+    c.font='bold 32px sans-serif';
+    if(!game.attacking)PADS.forEach(([x,y],i)=>{
+      disc(c,x,y,34,i===hover?'#fff7d7':'#ead399','#886e4a');
+      c.fillStyle=ink;c.fillText('+',x,y);
+    });
+    for(const t of game.towers){
+      pal(c,t.x,t.y,33,TYPES[t.type].color,t.type);
+      c.fillStyle='#fff5c0';c.fillText('•'.repeat(t.level),t.x,t.y+35);
+    }
+    for(const e of game.enemies){
+      const r=e.kind==='brute'?31:18;
+      pal(c,e.x,e.y,r,e.flash?'white':colors[e.kind],e.kind);
+      c.fillStyle=ink;c.fillRect(e.x-r,e.y-2*r,2*r,6);
+      c.fillStyle=e.slow?'#80f3ff':'#ff8474';c.fillRect(e.x-r,e.y-2*r,2*r*e.hp/e.max,6);
+    }
+    for(const s of game.shots)disc(c,s.x,s.y,7,s.color);
+    for(const e of game.effects){
+      c.globalAlpha=e.life/e.max;
+      disc(c,e.x,e.y,e.size*(1-c.globalAlpha),'transparent',e.color,6);
+    }
+    c.globalAlpha=1;
+  }
+  draw.pickTower=()=>null;
+  draw.point=e=>{
+    const b=canvas.getBoundingClientRect();
+    return {x:(e.clientX-b.left)*1320/b.width,y:(e.clientY-b.top)*620/b.height};
+  };
+  draw.project=(x,y)=>{
+    const b=canvas.getBoundingClientRect();
+    return {x:b.left+x*b.width/1320,y:b.top+y*b.height/620};
+  };
+  return draw;
+}

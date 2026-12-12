@@ -19,9 +19,15 @@ this.attacking=team==='attack';
 this.difficulty=difficulty;
 this.scale=difficultyScale[difficulty];
 this.money=350;this.lives=20;this.wave=0;this.enemies=[];this.towers=[];this.shots=[];this.effects=[];this.queue=[];this.active=false;this.state='ready';this.kills=0;this.time=0;this.spawn=0;this.events=[];
+this.lastOrder=[];
+this.counter=null;
 if(this.attacking)this.prepareRaid();
 }
 prepareRaid(){
+  // A strict majority gives the town a predictable target for one wave.
+  this.counter=this.difficulty==='hard'
+    ? PICKS.find(kind=>this.lastOrder.filter(k=>k===kind).length>this.lastOrder.length/2) ?? null
+    : null;
   this.budget=this.money=100+this.wave*10;
   const guards=[[1,1],[0,5],[3,6],[2,3],[1,8],[0,0],[3,7],[2,9],[1,4],[0,2]];
   const [type,pad]=guards[this.wave%guards.length];
@@ -34,9 +40,15 @@ recruit(kind){
   this.money-=RAIDERS[kind].cost;
   return true;
 }
-undo(){
-  if(!this.attacking||this.state!=='ready'||!this.queue.length)return false;
-  this.money+=RAIDERS[this.queue.pop()].cost;
+undo(index=this.queue.length-1){
+  if(!this.attacking||this.state!=='ready'||!Number.isInteger(index)||index<0||index>=this.queue.length)return false;
+  const [kind]=this.queue.splice(index,1);
+  this.money+=RAIDERS[kind].cost;
+  return true;
+}
+repeat(){
+  if(!this.attacking||this.state!=='ready'||this.queue.length||!this.lastOrder.length)return false;
+  for(const kind of this.lastOrder)this.recruit(kind);
   return true;
 }
 build(type,pad){const def=TYPES[type];if(this.attacking||!def||!PADS[pad]||this.towers.some(t=>t.pad===pad)||this.money<def.cost||['won','lost'].includes(this.state))return false;this.money-=def.cost;this.place(type,pad);return true;}
@@ -44,20 +56,24 @@ place(type,pad){const def=TYPES[type];this.towers.push({type,pad,x:PADS[pad][0],
 upgradeCost(t){return Math.round(TYPES[t.type].cost*(t.level===1?.75:1.2));}
 upgrade(t){if(this.attacking||!this.towers.includes(t)||t.level>=3||this.money<this.upgradeCost(t))return false;let cost=this.upgradeCost(t);this.money-=cost;t.spent+=cost;t.level++;return true;}
 sell(t){if(this.attacking||!this.towers.includes(t))return false;this.money+=Math.floor(t.spent*.7);this.towers.splice(this.towers.indexOf(t),1);return true;}
+preview(){
+  const wave=this.wave+1;
+  const order=this.attacking?[...this.queue]:Array.from({length:7+wave*2},(_,i)=>{
+    if(wave>=6&&i%7===4)return 'ember';
+    if(wave>=4&&i%6===3)return 'shell';
+    return wave>=3&&i%4===2?'sock':'dust';
+  });
+  if(wave%5===0)order.splice(Math.min(7,order.length),this.attacking?0:1,'brute');
+  return order;
+}
 next(){
   if(this.state!=='ready'||(this.attacking&&!this.queue.length))return false;
+  if(this.attacking)this.lastOrder=[...this.queue];
+  this.queue=this.preview();
   this.wave++;
   this.active=true;
   this.state='playing';
   this.spawn=.2;
-  if(!this.attacking){
-    this.queue=Array.from({length:7+this.wave*2},(_,i)=>{
-      if(this.wave>=6&&i%7===4)return 'ember';
-      if(this.wave>=4&&i%6===3)return 'shell';
-      return this.wave>=3&&i%4===2?'sock':'dust';
-    });
-  }
-  if(this.wave%5===0)this.queue.splice(Math.min(7,this.queue.length),this.attacking?0:1,'brute');
   return true;
 }
 spawnEnemy(kind){
@@ -68,7 +84,7 @@ spawnEnemy(kind){
     reward:this.attacking?0:unit.reward,slow:0,flash:0,seed:this.time});
   this.spawn=this.attacking?.48:Math.max(.35,.95-this.wave*.025);
 }
-damage(e,n){if(e.hp<=0)return;e.hp-=n;e.flash=.1;if(e.hp<=0){this.money+=e.reward;this.kills++;this.events.push({type:'pop',x:e.x,y:e.y,value:e.reward});this.effects.push({x:e.x,y:e.y,life:.45,max:.45,color:'#ffe0a4',size:30,reward:e.reward});}}
+damage(e,n){if(e.hp<=0)return;e.hp-=e.kind===this.counter?n*1.6:n;e.flash=.1;if(e.hp<=0){this.money+=e.reward;this.kills++;this.events.push({type:'pop',x:e.x,y:e.y,value:e.reward});this.effects.push({x:e.x,y:e.y,life:.45,max:.45,color:'#ffe0a4',size:30,reward:e.reward});}}
 update(dt){if(['won','lost'].includes(this.state))return;this.time+=dt;this.effects.forEach(e=>e.life-=dt);this.effects=this.effects.filter(e=>e.life>0);if(!this.active)return;this.spawn-=dt;if(this.queue.length&&this.spawn<=0){this.spawnEnemy(this.queue.shift());}
 for(const e of this.enemies){if(e.hp<=0)continue;e.slow=Math.max(0,e.slow-dt);e.flash=Math.max(0,e.flash-dt);e.d+=e.speed*(e.slow>0?.45:1)*dt;Object.assign(e,position(e.d));if(e.d>=TOTAL){e.hp=0;this.lives-=e.kind==='brute'?3:1;this.events.push({type:'leak'});}}
 this.enemies=this.enemies.filter(e=>e.hp>0);if(this.lives<=0){this.lives=0;this.state=this.attacking?'won':'lost';this.active=false;return;}

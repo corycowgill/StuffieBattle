@@ -1,10 +1,12 @@
 # Stuffy Town Defense
 
-A real-time cel-shaded 3D tower defense game. Every defender, enemy, building, tree, road, projectile, and build pad is mesh geometry rendered with WebGL 2. Characters have articulated limbs, towers turn and recoil, and the scene uses four-band toon lighting, ink outlines, and cast shadows.
+A real-time cel-shaded 3D tower defense game. Browsers without WebGL 2 automatically use a 2D meadow with the same rules. In 3D, the town and characters use mesh geometry. Characters have articulated limbs, towers turn and recoil, and the scene uses four-band toon lighting, ink outlines, and cast shadows.
 
 ## Choose a side
 
 Select Easy, Medium, or Hard before starting. Defend Town Hall for 15 waves or attack it against computer-controlled defenders. In attack mode, tap cards or press 1–4 to queue units in order. Undo refunds the last pick. Each wave gets a fresh budget. Take all 20 hearts by wave 15 to win.
+
+Defenders can preview each wave and track remaining enemies. Attackers can tap a queued unit to refund it or use Repeat with an empty lineup. On Hard, a unit making up more than half your picks takes 60% extra damage next wave. Free Brutes do not count.
 
 Shell resists splash but takes extra Ranger damage. Ember ignores chill but takes extra splash damage. A free Brute joins every fifth wave.
 

@@ -89,3 +89,46 @@ test('Shell resists splash and fears Rangers, Ember ignores chill and fears spla
   assert.equal(hit('ember',2).slow,0);
   assert.equal(hit('shell',2).slow,2);
 });
+
+test('fallback meadow loads without browser globals',async()=>{
+  const {meadow}=await import('./dist/meadow.js');
+  assert.equal(typeof meadow,'function');
+});
+
+test('preview matches deployment including the free Brute, repeat only buys player picks',()=>{
+  for(const team of ['attack','defend']){
+    const g=new Game(team);
+    g.wave=4;
+    if(g.attacking){
+      for(const kind of ['sock','shell','ember'])g.recruit(kind);
+      assert.ok(g.undo(1));
+      assert.equal(g.money,62);
+      assert.deepEqual(g.queue,['sock','ember']);
+    }
+    const preview=g.preview();
+    assert.ok(preview.includes('brute'));
+    assert.ok(g.next());
+    assert.deepEqual(g.queue,preview);
+    if(g.attacking){
+      while(g.active)g.update(.04);
+      assert.ok(g.repeat());
+      assert.deepEqual(g.queue,['sock','ember']);
+      assert.equal(g.money,112);
+      assert.equal(g.repeat(),false);
+    }
+  }
+});
+
+test('Hard counters a strict majority for one wave only',()=>{
+  const g=new Game('attack','hard');
+  for(const kind of ['dust','sock','dust'])g.recruit(kind);
+  playWave(g);
+  assert.equal(g.counter,'dust');
+  const unit={kind:'dust',hp:50};
+  g.damage(unit,10);
+  assert.equal(unit.hp,34);
+  g.recruit('shell');
+  g.recruit('dust');
+  playWave(g);
+  assert.equal(g.counter,null);
+});

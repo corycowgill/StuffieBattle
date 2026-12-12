@@ -1,7 +1,17 @@
 import {Game,PICKS,RAIDERS,TYPES,PADS} from './engine.js';import {createRenderer,worldPoint,createModelPreviews,createWelcomeModel} from './render.js';
 const $=s=>document.querySelector(s),canvas=$('#game');let draw;
-try{draw=createRenderer(canvas);}catch(error){document.querySelector('.welcome-copy h1').textContent='3D graphics unavailable';document.querySelector('.welcome-copy p').textContent='Enable hardware acceleration or open this game in a browser with WebGL 2 support.';document.querySelector('#play').disabled=true;document.querySelector('#play').textContent='3D ACCELERATION REQUIRED';throw error;}
-let game=new Game(),selected=-1,inspected=null,paused=false,speed=1,started=false,muted=false,hover=-1,toastTimer=0,frame=0,last=0,terminal=false,audio;
+import {meadow,portraits} from './meadow.js';
+let game=new Game();
+const flat=!canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
+if(flat){
+  draw=meadow(canvas);
+  $('.camera-tools').hidden=true;
+  $('.bottom-note span:last-child').textContent='1–4 select · Space pause · N start wave';
+  $('.welcome').classList.add('flat');
+  $('.welcome-art').append(document.createElement('canvas'));
+  meadow($('.welcome-art canvas'))(game,{selected:-1,hover:-1});
+}else draw=createRenderer(canvas);
+let selected=-1,inspected=null,paused=false,speed=1,started=false,muted=false,hover=-1,toastTimer=0,frame=0,last=0,terminal=false,audio;
 function beep(freq=500,duration=.08,volume=.025){if(muted)return;try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(freq*.55,audio.currentTime+duration);g.gain.setValueAtTime(volume,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+duration);}catch{}}
 function toast(text){$('#toast').textContent=text;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2600);}
 function raidUI(){
@@ -9,16 +19,56 @@ function raidUI(){
   $('#next').disabled=!ready||!game.queue.length;
   $('#next').textContent=game.active?'ON THE MARCH':'SEND WAVE ➜';
   $('#waveHint').textContent=game.active?(game.queue.length+game.enemies.length)+' remaining':'Wave '+(game.wave+1)+((game.wave+1)%5?'':' + Brute');
-  $('#status').textContent=game.active?'Reach Town Hall!':'Tap cards to queue attackers';
-  $('#undo').disabled=!ready||!game.queue.length;
+  $('#status').textContent=game.active?'Reach Town Hall!':'Tap cards to add · Tap lineup to refund';
+  $('#undo').disabled=paused||!ready||!game.queue.length;
+  $('#repeat').disabled=paused||!ready||!!game.queue.length||!game.lastOrder.length;
+  $('#scout').textContent=game.counter
+    ? RAIDERS[game.counter].short+' takes 60% extra damage'
+    : ready?'Lineup · '+game.queue.length:'On deck';
   const order=$('#order');
-  const label=game.queue.map(k=>RAIDERS[k].short).join(' → ')|| (ready?'Choose your lineup • New budget each wave':'All units deployed');
-  if(order.textContent!==label){order.textContent=label;order.scrollLeft=order.scrollWidth;}
+  const units=ready?game.preview():game.queue;
+  const key=[ready,paused,...units].join('/');
+  if(order.dataset.key!==key){
+    order.dataset.key=key;
+    let index=0;
+    order.replaceChildren(...units.map(kind=>{
+      const editable=ready&&kind!=='brute'&&!paused;
+      const chip=document.createElement(editable?'button':'span');
+      chip.className='unit '+kind;
+      chip.textContent=RAIDERS[kind].short+(editable?' ×':'');
+      if(editable){
+        const slot=index++;
+        chip.setAttribute('aria-label',`Remove ${RAIDERS[kind].short} at position ${slot+1}`);
+        chip.onclick=()=>{if(!paused&&game.undo(slot))updateUI();};
+      }
+      return chip;
+    }));
+    if(!units.length)order.textContent=ready?'Pick attackers below':'All units deployed';
+    order.scrollLeft=ready?order.scrollWidth:0;
+  }
   document.querySelectorAll('.card').forEach((el,i)=>{
-    el.disabled=!ready||game.money<RAIDERS[PICKS[i]].cost;
+    el.disabled=paused||!ready||game.money<RAIDERS[PICKS[i]].cost;
   });
 }
-function updateUI(){$('#lives').textContent=game.lives;$('#money').textContent=game.money;$('#wave').textContent=`${game.wave} / 15`;if(game.attacking)return raidUI();$('#next').disabled=game.active||['won','lost'].includes(game.state);$('#next').innerHTML=game.active?'WAVE IN PROGRESS':game.wave===0?'START WAVE <span>➜</span>':'NEXT WAVE <span>➜</span>';$('#waveHint').textContent=game.active?`${game.enemies.length+game.queue.length} uninvited guests left`:game.wave===15?'You did it, stitch by stitch!':`Wave ${game.wave+1}${(game.wave+1)%5===0?' · Boss incoming!':' · Ready when you are'}`;$('#status').textContent=paused?'Take a breather. Your pals will wait.':game.active?'Hold the line, little heroes!':selected>=0?`${TYPES[selected].name}: click a + pad to build.`:game.wave?'A wave well defended. Time to stitch up your strategy.':'A little preparation goes a long way.';document.querySelectorAll('.card').forEach((el,i)=>{el.classList.toggle('selected',selected===i);el.setAttribute('aria-pressed',selected===i);});$('#hint').textContent=selected>=0?TYPES[selected].role+' · click an empty pad':'Pick a pal. Find a perfect spot.';}
+function scoutWave(){
+  if(!started||game.attacking)return;
+  const ready=game.state==='ready';
+  $('#scout').textContent=ready?'Wave '+(game.wave+1):'Remaining';
+  const kinds=ready?game.preview():[...game.queue,...game.enemies.map(e=>e.kind)];
+  const counts={};
+  for(const kind of kinds)counts[kind]=(counts[kind]||0)+1;
+  const order=$('#order');
+  const key=JSON.stringify(counts);
+  if(order.dataset.key===key)return;
+  order.dataset.key=key;
+  order.replaceChildren(...Object.entries(counts).map(([kind,count])=>{
+    const chip=document.createElement('span');
+    chip.className='unit '+kind;
+    chip.textContent=count+' × '+RAIDERS[kind].short;
+    return chip;
+  }));
+}
+function updateUI(){scoutWave();$('#lives').textContent=game.lives;$('#money').textContent=game.money;$('#wave').textContent=`${game.wave} / 15`;if(game.attacking)return raidUI();$('#next').disabled=game.active||['won','lost'].includes(game.state);$('#next').innerHTML=game.active?'WAVE IN PROGRESS':game.wave===0?'START WAVE <span>➜</span>':'NEXT WAVE <span>➜</span>';$('#waveHint').textContent=game.active?`${game.enemies.length+game.queue.length} uninvited guests left`:game.wave===15?'You did it, stitch by stitch!':`Wave ${game.wave+1}${(game.wave+1)%5===0?' · Boss incoming!':' · Ready when you are'}`;$('#status').textContent=paused?'Take a breather. Your pals will wait.':game.active?'Hold the line, little heroes!':selected>=0?`${TYPES[selected].name}: click a + pad to build.`:game.wave?'A wave well defended. Time to stitch up your strategy.':'A little preparation goes a long way.';document.querySelectorAll('.card').forEach((el,i)=>{el.classList.toggle('selected',selected===i);el.setAttribute('aria-pressed',selected===i);});$('#hint').textContent=selected>=0?TYPES[selected].role+' · click an empty pad':'Pick a pal. Find a perfect spot.';}
 function select(i){
   if(paused||!started)return;
   if(game.attacking){
@@ -29,11 +79,13 @@ selected=selected===i?-1:i;inspected=null;$('#inspector').hidden=true;beep(440+i
 function cards(){
 const units=game.attacking?PICKS.map(k=>RAIDERS[k]):TYPES;
 $('#cards').innerHTML=units.map((t,i)=>`<button class="card" data-type="${i}" aria-pressed="false" title="${t.name||t.short}: ${t.role}. Cost ${t.cost} buttons."><span class="key">${i+1}</span><div class="portrait" aria-hidden="true"></div><strong>${t.short}</strong><small>${t.role}</small><span class="price">✿ ${t.cost}</span></button>`).join('');document.querySelectorAll('.card').forEach(el=>el.onclick=()=>select(+el.dataset.type));
-createModelPreviews($('#cards'),game.attacking?PICKS:null);
+if(flat)portraits($('#cards'),game.attacking);
+else createModelPreviews($('#cards'),game.attacking?PICKS:null);
 }
+$('#repeat').onclick=()=>{if(!paused&&game.repeat())updateUI();};
 $('#undo').onclick=()=>{if(!paused&&game.undo())updateUI();};
-createWelcomeModel(document.querySelector('.welcome-art'));function showInspector(){if(!inspected){$('#inspector').hidden=true;return;}let t=inspected,def=TYPES[t.type];$('#inspector').hidden=false;$('#inspector').innerHTML=`<button class="close" aria-label="Close tower details">×</button><h3>${def.name}</h3><small>LEVEL ${t.level} / 3 · ${def.role}</small><p>Damage ${Math.round(def.damage*Math.pow(1.6,t.level-1))} · Range ${def.range+(t.level-1)*18}<br>${t.type===2?'Chills nearby enemies by 55%.':t.type===0?'Button blasts damage nearby enemies.':'Targets the enemy closest to town.'}</p><button class="action upgrade" ${t.level>=3||game.money<game.upgradeCost(t)?'disabled':''}>${t.level>=3?'FULLY STITCHED ★★★':`UPGRADE · ✿ ${game.upgradeCost(t)}`}</button><button class="action sell">SELL · ✿ ${Math.floor(t.spent*.7)}</button>`;$('#inspector .close').onclick=()=>{inspected=null;showInspector();};$('#inspector .upgrade').onclick=()=>{if(game.upgrade(t)){beep(850,.2);toast('A stronger stitch! Defender upgraded.');showInspector();updateUI();}};$('#inspector .sell').onclick=()=>{game.sell(t);inspected=null;showInspector();updateUI();beep(350,.1);};}
-function coords(e){return worldPoint(canvas,e);}
+if(!flat)createWelcomeModel(document.querySelector('.welcome-art'));function showInspector(){if(!inspected){$('#inspector').hidden=true;return;}let t=inspected,def=TYPES[t.type];$('#inspector').hidden=false;$('#inspector').innerHTML=`<button class="close" aria-label="Close tower details">×</button><h3>${def.name}</h3><small>LEVEL ${t.level} / 3 · ${def.role}</small><p>Damage ${Math.round(def.damage*Math.pow(1.6,t.level-1))} · Range ${def.range+(t.level-1)*18}<br>${t.type===2?'Chills nearby enemies by 55%.':t.type===0?'Button blasts damage nearby enemies.':'Targets the enemy closest to town.'}</p><button class="action upgrade" ${t.level>=3||game.money<game.upgradeCost(t)?'disabled':''}>${t.level>=3?'FULLY STITCHED ★★★':`UPGRADE · ✿ ${game.upgradeCost(t)}`}</button><button class="action sell">SELL · ✿ ${Math.floor(t.spent*.7)}</button>`;$('#inspector .close').onclick=()=>{inspected=null;showInspector();};$('#inspector .upgrade').onclick=()=>{if(game.upgrade(t)){beep(850,.2);toast('A stronger stitch! Defender upgraded.');showInspector();updateUI();}};$('#inspector .sell').onclick=()=>{game.sell(t);inspected=null;showInspector();updateUI();beep(350,.1);};}
+function coords(e){return flat?draw.point(e):worldPoint(canvas,e);}
 function padAt(p){let best=-1,dist=Infinity;PADS.forEach(([x,y],i)=>{let d=Math.hypot(x-p.x,(y-p.y)*1.3);if(d<55&&d<dist){best=i;dist=d;}});return best;}
 canvas.addEventListener('pointermove',e=>{hover=padAt(coords(e));canvas.style.cursor=hover>=0?'pointer':'default';});canvas.addEventListener('pointerleave',()=>hover=-1);canvas.addEventListener('click',e=>{if(game.attacking||!started||paused||['won','lost'].includes(game.state))return;let p=coords(e),i=padAt(p),t=draw.pickTower(e)||game.towers.find(t=>t.pad===i);if(t){selected=-1;inspected=t;showInspector();updateUI();return;}if(i<0){inspected=null;showInspector();return;}if(selected<0){toast('Choose a plush pal below first.');return;}if(game.build(selected,i)){beep(660,.16);toast(`${TYPES[selected].name} reporting for cuddly duty!`);selected=-1;updateUI();}else toast('You need more buttons for that defender.');});
 function next(){if(paused){toast('Resume the game to start a wave.');return;}if(started&&game.next()){beep(600,.3);toast(game.attacking?'Your wave is on the move!':game.wave%5===0?'A Patchwork Brute is on its way!':`Wave ${game.wave}: here come the dust bunnies!`);updateUI();}}
@@ -45,8 +97,9 @@ function begin(){
   if(started)return;
   game=new Game($('#team').value,$('#difficulty').value.toLowerCase());
   $('.location span').textContent=($('#team').value+' · '+game.difficulty).toUpperCase();
+  $('#lineup').hidden=false;
+  $('#undo').hidden=$('#repeat').hidden=!game.attacking;
   if(game.attacking){
-    $('#lineup').hidden=false;
     $('.objective strong').textContent='Reach Town Hall';
     $('#hint').textContent='Take all 20 hearts in 15 waves.';
     $('.location small').textContent='Every arrival costs town hearts.';
@@ -63,7 +116,7 @@ function begin(){
 $('#play').onclick=begin;
 function dialog(html){$('#overlay').innerHTML=`<div class="dialog">${html}</div>`;$('#overlay').hidden=false;}
 $('#help').onclick=()=>{if(!started||terminal)return;let wasPaused=paused;paused=true;dialog(`<h2>Battle guide</h2><p>${game.attacking?
-'Tap cards repeatedly to set marching order. Undo refunds the last pick. Spend your budget before sending each wave. Buttons reset and town defenses grow each round. Take all 20 hearts by wave 15.':
+'Tap cards repeatedly to set marching order. Tap a queued unit to refund it. Repeat restores the last lineup when empty. On Hard, any unit making up more than half your picks takes 60% more damage next wave. Spend your budget before sending each wave. Buttons reset and town defenses grow each round. Take all 20 hearts by wave 15.':
 'Choose a defender and tap a + pad. Tap a defender to upgrade or sell. Earn buttons for each defeat and keep at least one heart through wave 15.'}</p>
 <p>Dust is cheap but fragile. Sock runs fast but can be chilled. Shell resists splash but takes extra Ranger damage. Ember ignores chill but takes extra splash damage. Every fifth wave adds a slow Brute worth three hearts.</p>
 <button id="closeHelp">GOT IT</button><button id="restart">NEW GAME</button>`);
