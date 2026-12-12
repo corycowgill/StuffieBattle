@@ -62,6 +62,8 @@ export function createRenderer(canvas){
     const phase=reduced?0:Math.sin(time*(kind==='brute'?5:9));
     rig.body.position.y=(moving?Math.abs(phase)*.035:Math.sin(time*2)*.012);
     rig.body.rotation.z=moving?phase*.035:0;
+    if(rig.propeller&&!reduced)rig.propeller.rotation.z=time*22;
+    if(kind==='blob')rig.body.scale.set(1-phase*.04,1+phase*.08,1-phase*.04);
     rig.feet.forEach((joint,i)=>joint.rotation.x=moving?phase*(i?1:-1)*.42:0);
     rig.hands.forEach((joint,i)=>joint.rotation.x=moving?phase*(i?-1:1)*.22:-.35);
   }
@@ -112,8 +114,9 @@ export function createRenderer(canvas){
       const root=enemies.get(entity),next=position(entity.d+12);
       root.position.copy(worldPosition(entity.x,entity.y,.32));root.rotation.y=Math.atan2(next.x-entity.x,next.y-entity.y);
       walk(root,time+entity.seed,true);
+      if(entity.kind==='ace')root.position.y+=.88+(reduced?0:Math.sin(time*4)*.12);
       if(entity.kind==='dust'&&!reduced)root.position.y+=Math.abs(Math.sin(time*9+entity.seed))*.12;
-      const bar=root.userData.health;bar.visible=entity.hp<entity.max||entity.kind==='brute';bar.position.copy(root.position);bar.position.y+=entity.kind==='brute'?2.7:entity.kind==='sock'?1.45:1.3;bar.quaternion.copy(camera.quaternion);
+      const bar=root.userData.health;bar.visible=entity.hp<entity.max||entity.boss;bar.position.copy(root.position);bar.position.y+=entity.boss?2.7:entity.kind==='sock'?1.45:1.3;bar.quaternion.copy(camera.quaternion);
       const fraction=Math.max(0,entity.hp/entity.max);bar.userData.fill.scale.x=fraction;bar.userData.fill.position.x=-(1-fraction)*.365;
       bar.userData.fill.material.color.set(entity.slow>0?'#9ce7ef':'#ee9b7d');
       if(entity.slow>0){if(!root.userData.ice){const ice=part(root,geometry('iceHalo',()=>new THREE.TorusGeometry(.65,.025,5,24)),frozenMat,[0,.15,0]);ice.rotation.x=-Math.PI/2;ice.castShadow=false;root.userData.ice=ice;}root.userData.ice.visible=true;root.userData.ice.rotation.z=time;}

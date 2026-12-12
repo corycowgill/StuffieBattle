@@ -1,4 +1,4 @@
-import {PATH,PADS,TYPES,PICKS} from './engine.js';
+import {PATH,PADS,TYPES,PICKS,RAIDERS} from './engine.js';
 
 const colors={dust:'#bc94dc',sock:'#f2cb77',shell:'#63c9bc',ember:'#f48b57',brute:'#bd7959'};
 const ink='#304c43';
@@ -16,7 +16,27 @@ function pal(c,x,y,r,color,kind){
   c.translate(x,y);
   c.scale(r/30,r/30);
   disc(c,2,6,31,'#28483844','transparent');
-  for(const side of [-1,1]){
+  if(kind==='ace'){
+    c.fillStyle='#f6dc91';
+    c.fillRect(-56,-8,112,15);
+    disc(c,0,0,35,'#527899');
+  }
+  if(kind==='blob'){
+    for(const x of [-20,0,20])disc(c,x,17,16,color);
+  }
+  if(kind==='sour'||kind==='baron'){
+    c.fillStyle=kind==='baron'?'#f8bd3a':'#68943d';
+    c.beginPath();c.moveTo(-22,-16);
+    for(let i=0;i<5;i++)c.lineTo(-24+i*12,i%2?-30:-46);
+    c.lineTo(22,-16);c.fill();c.stroke();
+  }
+  if(kind==='mint'||kind==='spree'){
+    for(const side of [-1,1]){
+      c.fillStyle=color;c.beginPath();c.moveTo(20*side,0);
+      c.lineTo(41*side,-15);c.lineTo(41*side,15);c.fill();c.stroke();
+    }
+  }
+  if(!RAIDERS[kind]?.color||kind==='brute')for(const side of [-1,1]){
     if(kind==='dust'||kind===1){
       c.save();
       c.translate(16*side,-26);
@@ -37,7 +57,19 @@ function pal(c,x,y,r,color,kind){
   }
   disc(c,0,8,8,'#ffebc4','transparent');
   disc(c,0,5,3,ink,'transparent');
+  if(kind==='ace'){
+    disc(c,0,15,5,'#ff785c');
+    c.fillStyle=ink;c.fillRect(-21,13,42,4);
+  }
+  if(kind==='baron')disc(c,11,-4,9,'transparent','#ffe476',2);
+  if(kind==='sour')for(const x of [-10,10])disc(c,x,11,3,'white','transparent');
   c.restore();
+}
+export function candyIcon(kind){
+  const icon=document.createElement('canvas');
+  icon.width=icon.height=136;
+  pal(icon.getContext('2d'),68,76,35,RAIDERS[kind].color,kind);
+  return icon;
 }
 export function portraits(container,attack){
   container.querySelectorAll('.portrait').forEach((slot,i)=>{
@@ -101,8 +133,8 @@ export function meadow(canvas){
       c.fillStyle='#fff5c0';c.fillText('•'.repeat(t.level),t.x,t.y+35);
     }
     for(const e of game.enemies){
-      const r=e.kind==='brute'?31:18;
-      pal(c,e.x,e.y,r,e.flash?'white':colors[e.kind],e.kind);
+      const r=e.boss?31:18;
+      pal(c,e.x,e.y,r,e.flash?'white':(RAIDERS[e.kind].color||colors[e.kind]),e.kind);
       c.fillStyle=ink;c.fillRect(e.x-r,e.y-2*r,2*r,6);
       c.fillStyle=e.slow?'#80f3ff':'#ff8474';c.fillRect(e.x-r,e.y-2*r,2*r*e.hp/e.max,6);
     }

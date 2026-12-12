@@ -71,3 +71,21 @@ footer{min-height:0;padding:14px 8px 9px}.objective strong{color:#f0e1b9}.object
 #music[aria-pressed="false"]{text-decoration:line-through;opacity:.65}
 #sound{font-size:14px}
 @media(max-width:380px){nav{gap:2px}nav button{min-width:25px;width:25px;padding:0}.brand{gap:4px;font-size:12px}}
+#shop,#done{background:#ffcf84;color:#193d37;font-size:13px;padding:8px 12px;border-radius:9px}
+#market{width:min(700px,94vw);max-height:88dvh;padding:0 16px 16px;border:4px solid #c5a362;border-radius:22px;background:#fff0cf;color:#244b40}
+#market::backdrop{background:#0d2d2bd6}
+#market header{position:sticky;top:0;flex-wrap:nowrap;height:auto;padding:16px 0;background:#fff0cf;z-index:1}
+#marketTitle{font:700 25px 'Fredoka',sans-serif}
+#wallet{font-size:13px;margin-top:4px}
+#offers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:9px}
+.offer{display:flex;align-items:center;text-align:left;padding:10px;background:#fff9e9;border:1px solid #d6bf91;border-radius:14px;font:13px/1.3 'DM Sans',sans-serif}
+.offer strong,.offer small{display:block;font-weight:700}
+.offer strong{font-size:16px;margin:2px 0}
+.offer small{color:#985029;letter-spacing:1px}
+.offer canvas{width:68px;height:68px;flex:none;margin-right:9px}
+.offer:disabled{opacity:.68;filter:saturate(.55)}
+.unit.blob,.unit.spree{background:#ffb2d0}
+.unit.ace,.unit.mint{background:#9ce1ee}
+.unit.baron{background:#d9b5ff}
+.unit.sour{background:#d3ee77}
+@media(max-width:700px){#shop,#repeat,#undo{padding:7px;font-size:11px}}

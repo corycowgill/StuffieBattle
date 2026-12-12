@@ -1,3 +1,4 @@
+import {RAIDERS} from './engine.js';
 import { THREE, COLORS as C, group, part, ball, box, cylinder, torus, cone, stroke, rod, button, batch, toon, geometry } from './geometry.js';
 
 function eyes(body, y, z, spread = .18, size = .06) {
@@ -148,14 +149,65 @@ function sock(root) {
   rod(body,C.wood,[.49,.37,.2],[.49,1.04,.2],.04);box(body,C.wood,.49,.55,.2,.26,.065,.085);box(body,'#d3b37b',.49,.84,.2,.12,.6,.07);
   batch(body);return {body,feet,hands};
 }
+function candy(root,kind){
+  const body=group(root),color=RAIDERS[kind].color;
+  const feet=legs(root,color,.25,.25,.22);
+  const hands=kind==='ace'?[]:arms(root,color,.82,.5,.22);
+  const rig={body,feet,hands};
+  ball(body,color,0,.75,0,.57,.62,.52);
+  eyes(body,.84,.49,.19,.085);
+  stroke(body,'#4c3046',[[-.13,.65,.5],[0,.59,.52],[.13,.65,.5]],.022);
+  if(kind==='blob'){
+    for(let i=0;i<7;i++){
+      const a=i*2*Math.PI/7;
+      ball(body,color,.43*Math.cos(a),.34,.4*Math.sin(a),.29,.26,.3);
+    }
+    ball(body,'#ffd9eb',-.2,1.16,.32,.1,.06,.035);
+    ball(body,color,.14,1.35,0,.18,.19,.16);
+  }
+  if(kind==='ace'){
+    box(body,'#ffe5a4',0,.48,0,2.5,.12,.48);
+    box(body,color,0,.72,-.64,.24,.26,.78);
+    box(body,'#e26959',0,.91,-.99,.1,.5,.28);
+    for(const side of [-1,1]){
+      box(body,'#e26959',side*1.1,.48,0,.19,.14,.49);
+      torus(body,C.gold,side*.19,.85,.52,.155,.035);
+    }
+    rig.propeller=group(body,0,.49,.69);
+    ball(rig.propeller,'#d54c46',0,0,0,.12,.12,.16);
+    box(rig.propeller,C.wood,0,0,0,.93,.08,.05);
+  }
+  if(kind==='baron'){
+    cylinder(body,C.gold,0,1.32,0,.4,.33,.25,12);
+    for(let i=0;i<6;i++)cone(body,C.gold,.32*Math.cos(i*Math.PI/3),1.53,.32*Math.sin(i*Math.PI/3),.13,.31,5);
+    torus(body,C.gold,.19,.84,.53,.16,.028);
+    for(const side of [-1,1])ball(body,'#63374f',side*.12,.69,.55,.15,.055,.05).rotation.z=side*.26;
+    ball(body,'#9d3d68',0,.64,-.36,.65,.68,.29);
+  }
+  if(kind==='sour'){
+    for(let i=-2;i<=2;i++)cone(body,'#53814a',i*.21,1.4-i*i*.047,0,.14,.44,6).rotation.z=-i*.28;
+    for(const side of [-1,1]){
+      cone(body,C.cream,side*.12,.59,.53,.06,.17,6).rotation.z=Math.PI;
+      box(body,'#465835',side*.2,.99,.48,.25,.05,.06).rotation.z=side*.3;
+    }
+  }
+  if(kind==='mint'||kind==='spree'){
+    for(const side of [-1,1])cone(body,color,side*.64,.86,0,.29,.44,6).rotation.z=side*Math.PI/2;
+    for(let i=-1;i<=1;i++)torus(body,kind==='mint'?C.cream:C.gold,0,1.1+i*.09,0,.49-i*.06,.04).rotation.x=Math.PI/2;
+  }
+  if(rig.propeller)body.remove(rig.propeller);
+  batch(body);
+  if(rig.propeller)body.add(rig.propeller);
+  return rig;
+}
 export function createEnemy(kind) {
-  const root=group(),rig=kind==='brute'?bear(root,true):kind==='sock'?sock(root):dust(root, {shell:'#428b89',ember:'#eb693a'}[kind]);
+  const root=group(),rig=kind==='brute'?bear(root,true):kind==='sock'?sock(root):RAIDERS[kind]?.color?candy(root,kind):dust(root, {shell:'#428b89',ember:'#eb693a'}[kind]);
   if(kind==='shell'){
     ball(rig.body,'#19575b',0,.51,-.25,.59,.54,.42);
     torus(rig.body,C.gold,0,.51,-.18,.54,.06);
   }
   if(kind==='ember')for(const side of [-1,1])cone(rig.body,C.gold,side*.15,1.05,0,.18,.55,7).rotation.z=-side*.22;
-  if(kind==='brute')root.scale.setScalar(1.25);else if(kind==='sock')root.scale.setScalar(.67);else root.scale.setScalar(.8);
+  if(kind==='brute')root.scale.setScalar(1.25);else if(RAIDERS[kind]?.boss)root.scale.setScalar(1.28);else if(kind==='sock')root.scale.setScalar(.67);else root.scale.setScalar(.8);
   root.userData={rig,kind}; return root;
 }
 function platform(root,type){

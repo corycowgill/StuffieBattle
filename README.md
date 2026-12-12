@@ -8,7 +8,21 @@ Select Easy, Medium, or Hard before starting. Defend Town Hall for 15 waves or a
 
 Defenders can preview each wave and track remaining enemies. Attackers can tap a queued unit to refund it or use Repeat with an empty lineup. On Hard, a unit making up more than half your picks takes 60% extra damage next wave. Free Brutes do not count.
 
-Shell resists splash but takes extra Ranger damage. Ember ignores chill but takes extra splash damage. A free Brute joins every fifth wave.
+Shell resists splash but takes extra Ranger damage. Ember ignores chill but takes extra splash damage. Attackers receive a free Brute every fifth wave.
+
+## Candy crew
+
+Open **Bosses +** between attacking waves to spend buttons on special units. You can buy multiple bosses as your budget grows. Tap a paid unit to refund it before launch. The free Brute is separate from your purchases. Defenders can open **Candy guide** to look up counters.
+
+| Character | Buttons | Defense debut | Ability |
+| --- | ---: | ---: | --- |
+| Gummy Blob | 85 | 7 | Heals 2% of maximum health per second unless chilled |
+| Airplane Ace | 95 | 10 | Ignores splash but takes double Ranger damage |
+| Candy Baron | 100 | 15 | Reduces nearby allies’ damage taken by 25%. Rangers hit him harder |
+| Sour Gum Monster | 90 | 12 | Speeds up below half health. Vulnerable to splash |
+| Patchwork Brute | 110 | 5 | Slowest boss with the most health |
+| Spree Runner | 22 | 3 | Fastest runner. Vulnerable to splash |
+| Mint Twist | 26 | 5 | Resists Rangers. Vulnerable to rapid fire |
 
 ## Run
 
@@ -22,7 +36,7 @@ Open http://127.0.0.1:8026. Three.js is vendored inside `dist/vendor`, so the ga
 
 ## Play
 
-Choose a defender, click an empty + pad, and start a wave. Click a built tower to upgrade or sell it. Keep at least one heart through all 15 waves. Every fifth wave includes a boss.
+Choose a defender, click an empty + pad, and start a wave. Click a built tower to upgrade or sell it. Keep at least one heart through all 15 waves. Bosses appear on waves 5, 7, 10, 12 and 15.
 
 - Button Blaster: teddy with splash-damage cannon.
 - Bunny Ranger: archer with long range.
@@ -75,7 +89,7 @@ Once enemies appear, click a power or press Q or E. Both powers share one charge
 | Attack | Sprint increases movement speed by 50% for 3 seconds | Shield reduces damage taken by 40% for 4 seconds |
 | Defend | Rapid fire speeds up tower reloads by 60% for 4 seconds | Deep chill slows every enemy except Ember by 70% for 3 seconds |
 
-Between waves, check the battlefield caption for arrivals and hearts lost. Each Brute can take three hearts.
+Between waves, check the battlefield caption for arrivals and hearts lost. Each boss can take three hearts.
 
 ## Music
 

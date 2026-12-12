@@ -263,7 +263,8 @@ test('layered effects render cleanly and leave headroom over battle music',async
   const {compose}=await import('./dist/music.js');
   const {melody,rhythm}=compose();
   const mix=melody.map((v,i)=>v*.085+rhythm[i]*.075);
-  const names=['select','dust','sock','shell','ember','undo','build','upgrade','sell',
+  const {SPECIALS}=await import('./dist/engine.js');
+  const names=[...SPECIALS,'select','dust','sock','shell','ember','undo','build','upgrade','sell',
     'wave','boss',...shots,'burst','hit','pop','break','leak','score','rush','guard',
     'rapid','snare','clear','victory','defeat'];
   for(const name of names){
@@ -313,4 +314,75 @@ test('effect mixer limits crowded waves, reserves space for powers, and stops on
   fx.play('hit');
   assert.equal(voices.length,8);
   assert.equal(voices[7].buffer,voices[4].buffer);
+});
+
+test('paid bosses share the button budget and never refund or repeat the free Brute',()=>{
+  const g=new Game('attack');
+  assert.ok(g.recruit('baron'));
+  assert.equal(g.money,0);
+  assert.equal(g.recruit('spree'),false);
+  assert.ok(g.undo());
+  assert.equal(g.money,100);
+  g.wave=4;
+  g.money=140;
+  assert.ok(g.recruit('brute'));
+  assert.ok(g.recruit('mint'));
+  assert.equal(g.bonusSlot,2);
+  assert.deepEqual(g.preview(),['brute','mint','brute']);
+  assert.equal(g.undo(g.bonusSlot),false);
+  assert.equal(g.money,4);
+  playWave(g);
+  assert.ok(g.repeat());
+  assert.deepEqual(g.queue,['brute','mint']);
+  assert.equal(g.money,14);
+});
+
+test('every special appears on defense and can be bought, refunded and launched',async()=>{
+  const {SPECIALS,RAIDERS}=await import('./dist/engine.js');
+  const defender=new Game(),seen=new Set();
+  for(let i=0;i<15;i++){
+    defender.wave=i;
+    defender.preview().forEach(kind=>seen.add(kind));
+  }
+  for(const kind of SPECIALS){
+    assert.ok(seen.has(kind));
+    const g=new Game('attack');
+    g.money=150;
+    assert.ok(g.recruit(kind));
+    assert.equal(g.money,150-RAIDERS[kind].cost);
+    assert.ok(g.undo());
+    assert.equal(g.money,150);
+    g.recruit(kind);
+    g.towers=[];
+    playWave(g);
+    assert.equal(g.lives,RAIDERS[kind].boss?17:19);
+  }
+});
+
+test('candy abilities have distinct counters',()=>{
+  const g=new Game();
+  g.next();
+  g.queue=[];
+  for(const kind of ['blob','sour','ace','baron','mint','spree'])g.spawnEnemy(kind);
+  const [blob,sour,ace,baron,mint,spree]=g.enemies;
+  g.damage(blob,40);
+  assert.equal(blob.hp,blob.max-30);
+  baron.d=200;
+  g.damage(ace,10,0);
+  assert.equal(ace.hp,ace.max);
+  g.damage(ace,10,1);
+  assert.equal(ace.hp,ace.max-20);
+  g.damage(mint,10,1);
+  g.damage(mint,10,3);
+  assert.equal(mint.hp,mint.max-21);
+  g.damage(spree,10,0);
+  assert.equal(spree.hp,spree.max-16);
+  sour.hp=sour.max*.4;
+  g.update(.05);
+  assert.ok(blob.hp>blob.max-30);
+  assert.equal(sour.d,sour.speed*1.5*.05);
+  const before=blob.hp;
+  blob.slow=2;
+  g.update(.05);
+  assert.equal(blob.hp,before);
 });

@@ -1,8 +1,8 @@
 import {createEffects,shots} from './effects.js';
 import {soundtrack} from './music.js';
-import {Game,PICKS,RAIDERS,TYPES,PADS} from './engine.js';import {createRenderer,worldPoint,createModelPreviews,createWelcomeModel} from './render.js';
+import {Game,PICKS,SPECIALS,RAIDERS,TYPES,PADS} from './engine.js';import {createRenderer,worldPoint,createModelPreviews,createWelcomeModel} from './render.js';
 const $=s=>document.querySelector(s),canvas=$('#game');let draw;
-import {meadow,portraits} from './meadow.js';
+import {meadow,portraits,candyIcon} from './meadow.js';
 let game=new Game();
 const flat=!canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
 if(flat){
@@ -42,8 +42,8 @@ function battleSound(ev){
   switch(ev.type){
     case 'shoot': sound(shots[ev.tower],ev.x);break;
     case 'impact': sound(ev.tower===0?'burst':'hit',ev.x);break;
-    case 'boss': sound('boss',ev.x);break;
-    case 'pop': sound(ev.kind==='brute'?'break':'pop',ev.x);break;
+    case 'boss': sound('boss',ev.x);toast(RAIDERS[ev.kind].name+' arrives!');break;
+    case 'pop': sound(RAIDERS[ev.kind].boss?'break':'pop',ev.x);break;
     case 'raidEnd': sound(ev.arrivals?'clear':'undo');break;
     case 'leak':
       sound(game.attacking?'score':'leak',1154);
@@ -73,11 +73,12 @@ function raidUI(){
   if(order.dataset.key!==key){
     order.dataset.key=key;
     let index=0;
-    order.replaceChildren(...units.map(kind=>{
-      const editable=ready&&kind!=='brute'&&!paused;
+    order.replaceChildren(...units.map((kind,position)=>{
+      const free=ready&&position===game.bonusSlot;
+      const editable=ready&&!free&&!paused;
       const chip=document.createElement(editable?'button':'span');
       chip.className='unit '+kind;
-      chip.textContent=RAIDERS[kind].short+(editable?' ×':'');
+      chip.textContent=RAIDERS[kind].short+(free?' · free':editable?' ×':'');
       if(editable){
         const slot=index++;
         chip.setAttribute('aria-label',`Remove ${RAIDERS[kind].short} at position ${slot+1}`);
@@ -120,7 +121,38 @@ function usePower(index){
   toast(game.power.detail+' for '+game.power.duration+' seconds');
   updateUI();
 }
+const market=$('#market');
+function showOffers(){
+  $('#wallet').textContent=game.attacking
+    ? '✿ '+game.money+' buttons · Tap to recruit · Bosses take 3 ♥'
+    : 'Scout their weaknesses · Bosses take 3 ♥';
+  $('#offers').replaceChildren(...SPECIALS.map(kind=>{
+    const unit=RAIDERS[kind];
+    const item=document.createElement(game.attacking?'button':'div');
+    item.className='offer';
+    if(game.attacking){
+      item.disabled=unit.cost>game.money;
+      item.onclick=()=>{
+        if(game.recruit(kind)){
+          sound(kind);
+          market.close();
+          updateUI();
+        }
+      };
+    }
+    item.innerHTML=`<span><small>${unit.boss?'BOSS':'RUNNER'} ${game.attacking?' · ✿ '+unit.cost:''}</small>
+      <strong>${unit.name}</strong>${unit.role}</span>`;
+    item.prepend(candyIcon(kind));
+    return item;
+  }));
+  market.showModal();
+}
+$('#shop').onclick=()=>{if(!paused&&game.state==='ready')showOffers();};
+$('#done').onclick=()=>market.close();
 function powerUI(){
+  $('#shop').hidden=game.state!=='ready';
+  $('#shop').disabled=paused;
+  $('#shop').textContent=game.attacking?'Bosses +':'Candy guide';
   $('#powers').hidden=!game.active;
   $('#repeat').hidden=$('#undo').hidden=!game.attacking||game.active;
   if(!game.active)return;
@@ -132,7 +164,7 @@ function powerUI(){
     button.classList.toggle('running',game.boosting(power.id));
   });
 }
-function updateUI(){syncMusic();powerUI();scoutWave();$('#lives').textContent=game.lives;$('#money').textContent=game.money;$('#wave').textContent=`${game.wave} / 15`;if(game.attacking)return raidUI();$('#next').disabled=game.active||['won','lost'].includes(game.state);$('#next').innerHTML=game.active?'WAVE IN PROGRESS':game.wave===0?'START WAVE <span>➜</span>':'NEXT WAVE <span>➜</span>';$('#waveHint').textContent=game.active?`${game.enemies.length+game.queue.length} uninvited guests left`:game.wave===15?'You did it, stitch by stitch!':`Wave ${game.wave+1}${(game.wave+1)%5===0?' · Boss incoming!':' · Ready when you are'}`;$('#status').textContent=paused?'Take a breather. Your pals will wait.':game.active?'Hold the line, little heroes!':selected>=0?`${TYPES[selected].name}: click a + pad to build.`:game.wave?recap():'A little preparation goes a long way.';document.querySelectorAll('.card').forEach((el,i)=>{el.classList.toggle('selected',selected===i);el.setAttribute('aria-pressed',selected===i);});$('#hint').textContent=selected>=0?TYPES[selected].role+' · click an empty pad':'Pick a pal. Find a perfect spot.';}
+function updateUI(){syncMusic();powerUI();scoutWave();$('#lives').textContent=game.lives;$('#money').textContent=game.money;$('#wave').textContent=`${game.wave} / 15`;if(game.attacking)return raidUI();$('#next').disabled=game.active||['won','lost'].includes(game.state);$('#next').innerHTML=game.active?'WAVE IN PROGRESS':game.wave===0?'START WAVE <span>➜</span>':'NEXT WAVE <span>➜</span>';$('#waveHint').textContent=game.active?`${game.enemies.length+game.queue.length} uninvited guests left`:game.wave===15?'You did it, stitch by stitch!':`Wave ${game.wave+1}${game.preview().some(k=>RAIDERS[k].boss)?' · Boss incoming!':' · Ready when you are'}`;$('#status').textContent=paused?'Take a breather. Your pals will wait.':game.active?'Hold the line, little heroes!':selected>=0?`${TYPES[selected].name}: click a + pad to build.`:game.wave?recap():'A little preparation goes a long way.';document.querySelectorAll('.card').forEach((el,i)=>{el.classList.toggle('selected',selected===i);el.setAttribute('aria-pressed',selected===i);});$('#hint').textContent=selected>=0?TYPES[selected].role+' · click an empty pad':'Pick a pal. Find a perfect spot.';}
 function select(i){
   if(paused||!started)return;
   if(game.attacking){
@@ -152,7 +184,7 @@ if(!flat)createWelcomeModel(document.querySelector('.welcome-art'));function sho
 function coords(e){return flat?draw.point(e):worldPoint(canvas,e);}
 function padAt(p){let best=-1,dist=Infinity;PADS.forEach(([x,y],i)=>{let d=Math.hypot(x-p.x,(y-p.y)*1.3);if(d<55&&d<dist){best=i;dist=d;}});return best;}
 canvas.addEventListener('pointermove',e=>{hover=padAt(coords(e));canvas.style.cursor=hover>=0?'pointer':'default';});canvas.addEventListener('pointerleave',()=>hover=-1);canvas.addEventListener('click',e=>{if(game.attacking||!started||paused||['won','lost'].includes(game.state))return;let p=coords(e),i=padAt(p),t=draw.pickTower(e)||game.towers.find(t=>t.pad===i);if(t){selected=-1;inspected=t;showInspector();updateUI();return;}if(i<0){inspected=null;showInspector();return;}if(selected<0){toast('Choose a plush pal below first.');return;}if(game.build(selected,i)){sound('build',PADS[i][0]);toast(`${TYPES[selected].name} reporting for cuddly duty!`);selected=-1;updateUI();}else toast('You need more buttons for that defender.');});
-function next(){if(paused){toast('Resume the game to start a wave.');return;}if(started&&game.next()){sound('wave');toast(game.attacking?'Your wave is on the move!':game.wave%5===0?'A Patchwork Brute is on its way!':`Wave ${game.wave}: here come the dust bunnies!`);updateUI();}}
+function next(){if(paused){toast('Resume the game to start a wave.');return;}if(started&&game.next()){sound('wave');toast(game.attacking?'Your wave is on the move!':'Wave '+game.wave+' is on the move!');updateUI();}}
 $('#next').onclick=next;$('#speed').onclick=()=>{speed=speed===1?2:speed===2?3:1;$('#speed').textContent=speed+'×';};function togglePause(){if(!started||['won','lost'].includes(game.state)||!$('#overlay').hidden)return;paused=!paused;if(!paused)unlockAudio();else effects?.stop();document.querySelector('#field').classList.toggle('paused',paused);$('#pause').textContent=paused?'▶':'Ⅱ';$('#pause').setAttribute('aria-label',paused?'Resume game':'Pause game');updateUI();}$('#pause').onclick=togglePause;
 for(const id of ['music','sound']){
   audioButton(id,id==='music'?musicOn:!muted);
@@ -204,11 +236,11 @@ $('#help').onclick=()=>{if(!started||terminal)return;let wasPaused=paused;paused
 'Tap cards repeatedly to set marching order. Tap a queued unit to refund it. Repeat restores the last lineup when empty. On Hard, any unit making up more than half your picks takes 60% more damage next wave. Spend your budget before sending each wave. Buttons reset and town defenses grow each round. Take all 20 hearts by wave 15.':
 'Choose a defender and tap a + pad. Tap a defender to upgrade or sell. Earn buttons for each defeat and keep at least one heart through wave 15.'}</p>
 <p>Choose one power per wave once enemies appear. ${game.powers.map((p,i)=>(i?'E':'Q')+' · '+p.name+' — '+p.detail+' for '+p.duration+' seconds.').join(' ')}</p>
-<p>Dust is cheap but fragile. Sock runs fast but can be chilled. Shell resists splash but takes extra Ranger damage. Ember ignores chill but takes extra splash damage. Every fifth wave adds a slow Brute worth three hearts.</p>
+<p>Dust is cheap but fragile. Sock runs fast but can be chilled. Shell resists splash but takes extra Ranger damage. Ember ignores chill but takes extra splash damage. Open the candy guide or Bosses + between waves to see special abilities. Bosses take three hearts each. Attackers also get a free Brute every fifth wave.</p>
 <button id="closeHelp">GOT IT</button><button id="restart">NEW GAME</button>`);
 $('#restart').onclick=()=>location.reload();
 $('#closeHelp').onclick=()=>{$('#overlay').hidden=true;paused=wasPaused;syncMusic();};};$('.brand').onclick=e=>{e.preventDefault();$('#help').click();};
-document.addEventListener('keydown',e=>{if(!started||!$('#overlay').hidden)return;if(e.code==='Space'){e.preventDefault();togglePause();}if(e.key==='Escape'){selected=-1;inspected=null;showInspector();updateUI();}if(/^[1-4]$/.test(e.key))select(+e.key-1);if(e.key.toLowerCase()==='n')next();
+document.addEventListener('keydown',e=>{if(!started||market.open||!$('#overlay').hidden)return;if(e.code==='Space'){e.preventDefault();togglePause();}if(e.key==='Escape'){selected=-1;inspected=null;showInspector();updateUI();}if(/^[1-4]$/.test(e.key))select(+e.key-1);if(e.key.toLowerCase()==='n')next();
 if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
   if(e.code==='KeyQ')usePower(0);
   if(e.code==='KeyE')usePower(1);

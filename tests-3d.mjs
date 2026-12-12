@@ -1,3 +1,4 @@
+import {RAIDERS} from './dist/engine.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,7 +20,7 @@ test('every defender has volumetric cel-shaded mesh geometry at every upgrade le
   for(let type=0;type<4;type++)for(let level=1;level<=3;level++){const model=createTower(type,level);verifyModel(model);assert.ok(model.userData.turn.isGroup);assert.equal(model.userData.level,level);}
 });
 test('all enemy types have actual mesh bodies and articulated walking joints',()=>{
-  for(const kind of ['dust','sock','shell','ember','brute']){const model=createEnemy(kind);verifyModel(model);assert.equal(model.userData.rig.feet.length,2);for(const joint of model.userData.rig.feet)assert.ok(joint.isGroup);}
+  for(const kind of Object.keys(RAIDERS)){const model=createEnemy(kind);verifyModel(model);assert.equal(model.userData.rig.feet.length,2);for(const joint of model.userData.rig.feet)assert.ok(joint.isGroup);}
 });
 test('town geometry has depth and shadow-casting scenery',()=>{
   const town=createTown(),size=new THREE.Box3().setFromObject(town).getSize(new THREE.Vector3());
@@ -34,4 +35,10 @@ test('runtime modules and CSS have no bitmap or sprite-rendering dependency',()=
   }
   assert.ok(!fs.readFileSync('dist/style.css','utf8').includes('assets/'));
   assert.ok(fs.existsSync('dist/vendor/three.module.js')&&fs.existsSync('dist/vendor/three.core.js'));
+});
+
+test('Airplane Ace keeps a movable propeller after mesh batching',()=>{
+  const {body,propeller}=createEnemy('ace').userData.rig;
+  assert.equal(propeller.parent,body);
+  assert.ok(propeller.children.length>=2);
 });

@@ -6,11 +6,20 @@ export function position(distance){let d=distance;for(let i=0;i<LENGTHS.length;i
 export const RAIDERS = {
   dust: {short:'Dust', role:'Cheap swarm', cost:10, hp:45, speed:48, reward:10},
   sock: {short:'Sock', role:'Fast runner', cost:18, hp:62, speed:72, reward:13},
-  shell: {short:'Shell', role:'Splash guard', cost:24, hp:115, speed:40, reward:19},
-  ember: {short:'Ember', role:'Frost proof', cost:20, hp:74, speed:60, reward:16},
-  brute: {short:'Brute', hp:420, speed:30, reward:65}
+  shell: {short:'Shell', hits:[.35,1.6,1,1], role:'Splash guard', cost:24, hp:115, speed:40, reward:19},
+  ember: {short:'Ember', hits:[1.5,1,1,1], role:'Frost proof', cost:20, hp:74, speed:60, reward:16},
+  spree:{short:'Spree',name:'Spree Runner',role:'Fastest runner. Fragile against splash.',cost:22,hp:46,speed:91,reward:14,color:'#ff69ac',hits:[1.6,1,1,1]},
+  mint:{short:'Mint',name:'Mint Twist',role:'Resists Rangers. Weak to rapid fire.',cost:26,hp:92,speed:53,reward:17,color:'#53d5bd',hits:[1,.5,1,1.6]},
+  blob:{short:'Blob',name:'Gummy Blob',role:'Regrows 2% health per second unless chilled.',cost:85,hp:285,speed:32,reward:50,color:'#ee7398',boss:true},
+  ace:{short:'Ace',name:'Airplane Ace',role:'Flies through splash. Rangers deal double damage.',cost:95,hp:165,speed:78,reward:54,color:'#78bcf0',boss:true,hits:[0,2,1,1]},
+  baron:{short:'Baron',name:'Candy Baron',role:'Gives nearby allies 25% damage protection. Vulnerable to Rangers.',cost:100,hp:295,speed:45,reward:60,color:'#bc83ed',boss:true,hits:[1,1.5,1,1]},
+  sour:{short:'Sour',name:'Sour Gum Monster',role:'Moves 50% faster below half health. Weak to splash.',cost:90,hp:275,speed:44,reward:55,color:'#adce39',boss:true,hits:[1.5,1,1,1]},
+  brute:{short:'Brute',name:'Patchwork Brute',role:'Most health. Slowest boss on the road.',cost:110,hp:420,speed:30,reward:65,color:'#bd7959',boss:true}
 };
 export const PICKS = ['dust','sock','shell','ember'];
+export const SPECIALS=['blob','ace','baron','sour','brute','spree','mint'];
+const roster=[...PICKS,...SPECIALS];
+const bosses={5:'brute',7:'blob',10:'ace',12:'sour',15:'baron'};
 const difficultyScale = {easy:.78, medium:1, hard:1.25};
 
 const powers={
@@ -61,7 +70,7 @@ boosting(id){
 prepareRaid(){
   // A strict majority gives the town a predictable target for one wave.
   this.counter=this.difficulty==='hard'
-    ? PICKS.find(kind=>this.lastOrder.filter(k=>k===kind).length>this.lastOrder.length/2) ?? null
+    ? roster.find(kind=>this.lastOrder.filter(k=>k===kind).length>this.lastOrder.length/2) ?? null
     : null;
   this.budget=this.money=100+this.wave*10;
   const guards=[[1,1],[0,5],[3,6],[2,3],[1,8],[0,0],[3,7],[2,9],[1,4],[0,2]];
@@ -70,7 +79,7 @@ prepareRaid(){
   if(this.wave>=5)this.towers[this.wave-5].level++;
 }
 recruit(kind){
-  if(!this.attacking||this.state!=='ready'||!PICKS.includes(kind)||this.money<RAIDERS[kind].cost)return false;
+  if(!this.attacking||this.state!=='ready'||!roster.includes(kind)||this.money<RAIDERS[kind].cost)return false;
   this.queue.push(kind);
   this.money-=RAIDERS[kind].cost;
   return true;
@@ -91,14 +100,20 @@ place(type,pad){const def=TYPES[type];this.towers.push({type,pad,x:PADS[pad][0],
 upgradeCost(t){return Math.round(TYPES[t.type].cost*(t.level===1?.75:1.2));}
 upgrade(t){if(this.attacking||!this.towers.includes(t)||t.level>=3||this.money<this.upgradeCost(t))return false;let cost=this.upgradeCost(t);this.money-=cost;t.spent+=cost;t.level++;return true;}
 sell(t){if(this.attacking||!this.towers.includes(t))return false;this.money+=Math.floor(t.spent*.7);this.towers.splice(this.towers.indexOf(t),1);return true;}
+get bonusSlot(){
+  return this.attacking&&(this.wave+1)%5===0?Math.min(7,this.queue.length):-1;
+}
 preview(){
   const wave=this.wave+1;
   const order=this.attacking?[...this.queue]:Array.from({length:7+wave*2},(_,i)=>{
+    if(wave>=5&&i%9===5)return 'mint';
+    if(wave>=3&&i%8===1)return 'spree';
     if(wave>=6&&i%7===4)return 'ember';
     if(wave>=4&&i%6===3)return 'shell';
     return wave>=3&&i%4===2?'sock':'dust';
   });
-  if(wave%5===0)order.splice(Math.min(7,order.length),this.attacking?0:1,'brute');
+  if(this.bonusSlot>=0)order.splice(this.bonusSlot,0,'brute');
+  if(!this.attacking&&bosses[wave])order[7]=bosses[wave];
   return order;
 }
 next(){
@@ -117,26 +132,33 @@ next(){
 }
 spawnEnemy(kind){
   const unit=RAIDERS[kind];
-  if(kind==='brute')this.events.push({type:'boss',x:PATH[0][0]});
+  if(unit.boss)this.events.push({type:'boss',kind,x:PATH[0][0]});
   const factor=this.attacking?1.32/Math.sqrt(this.scale):this.scale;
   const hp=unit.hp*factor*Math.pow(this.attacking?1.42-.12*this.scale:1.155,this.wave-1);
-  this.enemies.push({...position(0),kind,hp,max:hp,d:0,speed:unit.speed*Math.sqrt(factor),
+  this.enemies.push({...position(0),kind,boss:!!unit.boss,hp,max:hp,d:0,speed:unit.speed*Math.sqrt(factor),
     reward:this.attacking?0:unit.reward,slow:0,flash:0,seed:this.time});
   this.spawn=this.attacking?.48:Math.max(.35,.95-this.wave*.025);
 }
-damage(e,n){if(e.hp<=0)return;if(this.boosting('guard'))n*=.6;
+damage(e,n,type){
+  if(e.hp<=0)return;
+  n*=RAIDERS[e.kind]?.hits?.[type]??1;
+  if(!n)return;
+  if(this.enemies.some(a=>a!==e&&a.kind==='baron'&&a.hp>0&&Math.abs(a.d-e.d)<100))n*=.75;
+  if(this.boosting('guard'))n*=.6;
 e.hp-=e.kind===this.counter?n*1.6:n;e.flash=.1;if(e.hp<=0){this.money+=e.reward;this.kills++;this.events.push({type:'pop',kind:e.kind,x:e.x,y:e.y,value:e.reward});this.effects.push({x:e.x,y:e.y,life:.45,max:.45,color:'#ffe0a4',size:30,reward:e.reward});}}
 update(dt){if(['won','lost'].includes(this.state))return;this.time+=dt;this.effects.forEach(e=>e.life-=dt);this.effects=this.effects.filter(e=>e.life>0);if(!this.active)return;this.spawn-=dt;if(this.queue.length&&this.spawn<=0){this.spawnEnemy(this.queue.shift());}
 for(const e of this.enemies){if(e.hp<=0)continue;e.slow=Math.max(0,e.slow-dt);e.flash=Math.max(0,e.flash-dt);
 const chilled=this.boosting('snare')&&e.kind!=='ember';
 const pace=chilled?.3:e.slow>0?.45:1;
-e.d+=e.speed*pace*(this.boosting('rush')?1.5:1)*dt;
-Object.assign(e,position(e.d));if(e.d>=TOTAL){this.arrivals++;e.hp=0;this.lives-=e.kind==='brute'?3:1;this.events.push({type:'leak'});}}
+if(e.kind==='blob'&&!chilled&&!e.slow)e.hp=Math.min(e.max,e.hp+e.max*.02*dt);
+const frenzy=e.kind==='sour'&&e.hp<e.max/2?1.5:1;
+e.d+=e.speed*frenzy*pace*(this.boosting('rush')?1.5:1)*dt;
+Object.assign(e,position(e.d));if(e.d>=TOTAL){this.arrivals++;e.hp=0;this.lives-=e.boss?3:1;this.events.push({type:'leak'});}}
 this.enemies=this.enemies.filter(e=>e.hp>0);if(this.lives<=0){this.lives=0;this.state=this.attacking?'won':'lost';this.active=false;return;}
 for(const t of this.towers){t.cooldown-=dt*(this.boosting('rapid')?1.6:1);t.recoil=Math.max(0,t.recoil-dt*4);let def=TYPES[t.type],range=def.range+(t.level-1)*18,targets=this.enemies.filter(e=>Math.hypot(e.x-t.x,e.y-t.y)<range).sort((a,b)=>b.d-a.d);if(t.cooldown<=0&&targets.length){let e=targets[0];t.cooldown=def.rate/(1+(t.level-1)*.18);t.recoil=1;this.shots.push({x:t.x,y:t.y,startX:t.x,startY:t.y,target:e,speed:t.type===1?650:490,damage:def.damage*Math.pow(1.6,t.level-1),type:t.type,color:def.color});this.events.push({type:'shoot',tower:t.type,x:t.x});}}
 for(const s of this.shots){let e=s.target,dx=e.x-s.x,dy=e.y-s.y,d=Math.hypot(dx,dy);if(d<s.speed*dt+8){s.hit=true;
 if(e.hp>0||TYPES[s.type].splash)this.events.push({type:'impact',tower:s.type,x:e.x});
-if(TYPES[s.type].splash){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<TYPES[s.type].splash)this.damage(a,s.damage*(a.kind==='shell'?.35:a.kind==='ember'?1.5:1));this.effects.push({x:e.x,y:e.y,life:.3,max:.3,color:'#fbc974',size:65});}else if(e.hp>0){this.damage(e,s.damage*(e.kind==='shell'&&s.type===1?1.6:1));if(s.type===2){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<65&&a.kind!=='ember')a.slow=2;this.effects.push({x:e.x,y:e.y,life:.4,max:.4,color:'#a4efff',size:55});}}}else{s.x+=dx/d*s.speed*dt;s.y+=dy/d*s.speed*dt;}}
+if(TYPES[s.type].splash){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<TYPES[s.type].splash)this.damage(a,s.damage,s.type);this.effects.push({x:e.x,y:e.y,life:.3,max:.3,color:'#fbc974',size:65});}else if(e.hp>0){this.damage(e,s.damage,s.type);if(s.type===2){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<65&&a.kind!=='ember')a.slow=2;this.effects.push({x:e.x,y:e.y,life:.4,max:.4,color:'#a4efff',size:55});}}}else{s.x+=dx/d*s.speed*dt;s.y+=dy/d*s.speed*dt;}}
 this.powerTime=this.powerTime<=dt+1e-9?0:this.powerTime-dt;
 this.shots=this.shots.filter(s=>!s.hit);this.enemies=this.enemies.filter(e=>e.hp>0);if(!this.queue.length&&!this.enemies.length){this.active=false;this.shots=[];if(this.attacking){
   this.state=this.wave===15?'lost':'ready';
