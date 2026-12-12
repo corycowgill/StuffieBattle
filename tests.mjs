@@ -9,3 +9,83 @@ test('build pads stay clear of the road centerline',()=>{
   function distance(point,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(point[0]-a[0]-t*dx,point[1]-a[1]-t*dy);}
   for(const pad of PADS){assert.ok(pad[0]>45&&pad[0]<1275&&pad[1]>140&&pad[1]<485);assert.ok(Math.min(...PATH.slice(1).map((b,i)=>distance(pad,PATH[i],b)))>70);}
 });
+
+function playWave(game){
+  assert.equal(game.next(),true);
+  for(let i=0;i<5000&&game.active;i++)game.update(.04);
+  assert.equal(game.active,false);
+}
+
+test('attack queue spends and refunds in order and locks on launch',()=>{
+  const g=new Game('attack');
+  assert.equal(g.next(),false);
+  assert.equal(g.build(0,0),false);
+  assert.equal(g.sell(g.towers[0]),false);
+  assert.equal(g.upgrade(g.towers[0]),false);
+  assert.equal(g.recruit('brute'),false);
+  for(const kind of ['shell','sock','dust'])assert.ok(g.recruit(kind));
+  assert.ok(g.undo());
+  assert.deepEqual(g.queue,['shell','sock']);
+  assert.equal(g.money,58);
+  assert.ok(g.next());
+  assert.equal(g.undo(),false);
+  assert.equal(g.recruit('dust'),false);
+  g.update(.25);
+  assert.equal(g.enemies[0].kind,'shell');
+});
+
+test('harder modes strengthen the opposition on either side',()=>{
+  for(const team of ['attack','defend']){
+    const units=['easy','medium','hard'].map(level=>{
+      const g=new Game(team,level);
+      if(g.attacking)g.recruit('dust');
+      g.next();
+      g.update(.25);
+      return g.enemies[0];
+    });
+    if(team==='attack')units.reverse();
+    for(const key of ['speed','max'])assert.ok(units[0][key]<units[1][key]&&units[1][key]<units[2][key]);
+  }
+});
+
+test('mixed waves can capture town on every difficulty',()=>{
+  for(const level of ['easy','medium','hard']){
+    const g=new Game('attack',level);
+    while(g.state==='ready'&&g.wave<15){
+      assert.equal(g.money,100+10*g.wave);
+      const order=['dust','sock','shell','ember'];
+      while(g.recruit(order[g.queue.length%4])){}
+      playWave(g);
+    }
+    assert.equal(g.state,'won');
+    assert.equal(g.lives,0);
+    assert.equal(g.next(),false);
+  }
+});
+
+test('attackers lose if town survives wave 15',()=>{
+  const g=new Game('attack');
+  for(let i=0;i<15;i++){
+    g.recruit('dust');
+    playWave(g);
+  }
+  assert.equal(g.state,'lost');
+  assert.ok(g.lives>0);
+});
+
+test('Shell resists splash and fears Rangers, Ember ignores chill and fears splash',()=>{
+  function hit(kind,type){
+    const g=new Game();
+    g.next();
+    g.spawnEnemy(kind);
+    const target=g.enemies[0];
+    g.shots.push({target,type,x:target.x,y:target.y,speed:490,damage:10});
+    g.update(.01);
+    return {damage:target.max-target.hp,slow:target.slow};
+  }
+  assert.equal(hit('shell',0).damage,3.5);
+  assert.equal(hit('shell',1).damage,16);
+  assert.equal(hit('ember',0).damage,15);
+  assert.equal(hit('ember',2).slow,0);
+  assert.equal(hit('shell',2).slow,2);
+});

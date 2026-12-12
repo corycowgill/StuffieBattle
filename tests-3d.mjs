@@ -19,7 +19,7 @@ test('every defender has volumetric cel-shaded mesh geometry at every upgrade le
   for(let type=0;type<4;type++)for(let level=1;level<=3;level++){const model=createTower(type,level);verifyModel(model);assert.ok(model.userData.turn.isGroup);assert.equal(model.userData.level,level);}
 });
 test('all enemy types have actual mesh bodies and articulated walking joints',()=>{
-  for(const kind of ['dust','sock','brute']){const model=createEnemy(kind);verifyModel(model);assert.equal(model.userData.rig.feet.length,2);for(const joint of model.userData.rig.feet)assert.ok(joint.isGroup);}
+  for(const kind of ['dust','sock','shell','ember','brute']){const model=createEnemy(kind);verifyModel(model);assert.equal(model.userData.rig.feet.length,2);for(const joint of model.userData.rig.feet)assert.ok(joint.isGroup);}
 });
 test('town geometry has depth and shadow-casting scenery',()=>{
   const town=createTown(),size=new THREE.Box3().setFromObject(town).getSize(new THREE.Vector3());

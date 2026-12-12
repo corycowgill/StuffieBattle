@@ -94,7 +94,7 @@ export function createRenderer(canvas){
   const stats={fps:60,calls:0,triangles:0};let previousFrame=performance.now(),fpsTotal=0;
   function draw(game,{hover=-1,selected=-1,inspected=null,paused=false}={}){
     const start=performance.now();fit();const time=game.time,advanced=time!==previousTime;
-    for(let i=0;i<pads.length;i++){pads[i].visible=!game.towers.some(t=>t.pad===i);pads[i].scale.setScalar(hover===i&&selected>=0?1.065:1);}
+    for(let i=0;i<pads.length;i++){pads[i].visible=!game.attacking&&!game.towers.some(t=>t.pad===i);pads[i].scale.setScalar(hover===i&&selected>=0?1.065:1);}
     for(const [entity,root] of towers)if(!game.towers.includes(entity)||entity.level!==root.userData.level){scene.remove(root);disposeModel(root);towers.delete(entity);}
     for(const entity of game.towers){
       if(!towers.has(entity)){const root=createTower(entity.type,entity.level);root.userData.entity=entity;root.position.copy(worldPosition(entity.x,entity.y,.2));scene.add(root);towers.set(entity,root);}
@@ -157,11 +157,11 @@ export function createRenderer(canvas){
   canvas.addEventListener('wheel',e=>{if(innerWidth>700){e.preventDefault();draw.zoom(-e.deltaY*.0006);}},{passive:false});
   return draw;
 }
-export function createModelPreviews(container){
+export function createModelPreviews(container,kinds){
   const canvas=document.createElement('canvas');canvas.className='model-previews';canvas.setAttribute('aria-hidden','true');container.append(canvas);
   const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NeutralToneMapping;
   const scene=new THREE.Scene();lights(scene,false);const camera=new THREE.OrthographicCamera(-1.45,1.45,2,-1.3,.1,30);camera.position.set(3,2.8,5);camera.lookAt(0,1.35,0);
-  const models=Array.from({length:4},(_,type)=>{const root=createTower(type);scene.add(root);return root;});
+  const models=Array.from({length:4},(_,type)=>{const root=kinds?createEnemy(kinds[type]):createTower(type);if(kinds)root.scale.multiplyScalar(2);scene.add(root);return root;});
   function paint(){
     const rect=container.getBoundingClientRect();renderer.setSize(rect.width,rect.height,false);renderer.setScissorTest(false);renderer.clear();renderer.setScissorTest(true);
     container.querySelectorAll('.portrait').forEach((slot,i)=>{const r=slot.getBoundingClientRect(),x=r.left-rect.left,y=rect.bottom-r.bottom;models.forEach((model,j)=>model.visible=i===j);renderer.setViewport(x,y,r.width,r.height);renderer.setScissor(x,y,r.width,r.height);renderer.render(scene,camera);});

@@ -115,19 +115,19 @@ function fox(root) {
   const feet = legs(root, '#bf743f', .23, .3, .27, '#765d45'), hands = arms(root, '#e79b53', 1, .42, .26);
   batch(body); return { body, feet, hands };
 }
-function dust(root) {
+function dust(root, fur = C.purple) {
   const body = group(root);
-  ball(body, C.purple, 0, .49, 0, .46, .45, .39);
+  ball(body, fur, 0, .49, 0, .46, .45, .39);
   for (const side of [-1, 1]) {
     const ear = group(body, side * .28, .85, -.03); ear.rotation.z = -side * .65;
-    ball(ear, C.purple, 0, .14, 0, .13, .32, .12);
+    ball(ear, fur, 0, .14, 0, .13, .32, .12);
     ball(ear, '#bd95bc', 0, .15, .09, .065, .2, .04, false);
     button(body, '#f3cd65', side * .17, .54, .365, .105);
   }
-  for (let i = 0; i < 5; i++) cone(body, C.purple, Math.sin(i*2.4)*.24, .88, Math.cos(i*2.4)*.2, .1, .2, 5).rotation.z = (i-2)*.3;
+  for (let i = 0; i < 5; i++) cone(body, fur, Math.sin(i*2.4)*.24, .88, Math.cos(i*2.4)*.2, .1, .2, 5).rotation.z = (i-2)*.3;
   ball(body, C.violet, -.12, .76, .32, .14, .09, .035); stitches(body, .77, .36, .22);
   stroke(body, '#5d496e', [[-.08,.32,.34],[0,.28,.38],[.12,.34,.36]], .014);
-  const feet = legs(root, C.purple, .24, .15, .12); batch(body); return { body, feet, hands: [] };
+  const feet = legs(root, fur, .24, .15, .12); batch(body); return { body, feet, hands: [] };
 }
 function sock(root) {
   const body = group(root);
@@ -149,7 +149,12 @@ function sock(root) {
   batch(body);return {body,feet,hands};
 }
 export function createEnemy(kind) {
-  const root=group(),rig=kind==='dust'?dust(root):kind==='sock'?sock(root):bear(root,true);
+  const root=group(),rig=kind==='brute'?bear(root,true):kind==='sock'?sock(root):dust(root, {shell:'#428b89',ember:'#eb693a'}[kind]);
+  if(kind==='shell'){
+    ball(rig.body,'#19575b',0,.51,-.25,.59,.54,.42);
+    torus(rig.body,C.gold,0,.51,-.18,.54,.06);
+  }
+  if(kind==='ember')for(const side of [-1,1])cone(rig.body,C.gold,side*.15,1.05,0,.18,.55,7).rotation.z=-side*.22;
   if(kind==='brute')root.scale.setScalar(1.25);else if(kind==='sock')root.scale.setScalar(.67);else root.scale.setScalar(.8);
   root.userData={rig,kind}; return root;
 }

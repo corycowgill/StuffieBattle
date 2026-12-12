@@ -2,6 +2,12 @@
 
 A real-time cel-shaded 3D tower defense game. Every defender, enemy, building, tree, road, projectile, and build pad is mesh geometry rendered with WebGL 2. Characters have articulated limbs, towers turn and recoil, and the scene uses four-band toon lighting, ink outlines, and cast shadows.
 
+## Choose a side
+
+Select Easy, Medium, or Hard before starting. Defend Town Hall for 15 waves or attack it against computer-controlled defenders. In attack mode, tap cards or press 1–4 to queue units in order. Undo refunds the last pick. Each wave gets a fresh budget. Take all 20 hearts by wave 15 to win.
+
+Shell resists splash but takes extra Ranger damage. Ember ignores chill but takes extra splash damage. A free Brute joins every fifth wave.
+
 ## Run
 
 With Node.js installed:
