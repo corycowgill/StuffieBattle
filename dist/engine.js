@@ -117,6 +117,7 @@ next(){
 }
 spawnEnemy(kind){
   const unit=RAIDERS[kind];
+  if(kind==='brute')this.events.push({type:'boss',x:PATH[0][0]});
   const factor=this.attacking?1.32/Math.sqrt(this.scale):this.scale;
   const hp=unit.hp*factor*Math.pow(this.attacking?1.42-.12*this.scale:1.155,this.wave-1);
   this.enemies.push({...position(0),kind,hp,max:hp,d:0,speed:unit.speed*Math.sqrt(factor),
@@ -124,7 +125,7 @@ spawnEnemy(kind){
   this.spawn=this.attacking?.48:Math.max(.35,.95-this.wave*.025);
 }
 damage(e,n){if(e.hp<=0)return;if(this.boosting('guard'))n*=.6;
-e.hp-=e.kind===this.counter?n*1.6:n;e.flash=.1;if(e.hp<=0){this.money+=e.reward;this.kills++;this.events.push({type:'pop',x:e.x,y:e.y,value:e.reward});this.effects.push({x:e.x,y:e.y,life:.45,max:.45,color:'#ffe0a4',size:30,reward:e.reward});}}
+e.hp-=e.kind===this.counter?n*1.6:n;e.flash=.1;if(e.hp<=0){this.money+=e.reward;this.kills++;this.events.push({type:'pop',kind:e.kind,x:e.x,y:e.y,value:e.reward});this.effects.push({x:e.x,y:e.y,life:.45,max:.45,color:'#ffe0a4',size:30,reward:e.reward});}}
 update(dt){if(['won','lost'].includes(this.state))return;this.time+=dt;this.effects.forEach(e=>e.life-=dt);this.effects=this.effects.filter(e=>e.life>0);if(!this.active)return;this.spawn-=dt;if(this.queue.length&&this.spawn<=0){this.spawnEnemy(this.queue.shift());}
 for(const e of this.enemies){if(e.hp<=0)continue;e.slow=Math.max(0,e.slow-dt);e.flash=Math.max(0,e.flash-dt);
 const chilled=this.boosting('snare')&&e.kind!=='ember';
@@ -132,12 +133,14 @@ const pace=chilled?.3:e.slow>0?.45:1;
 e.d+=e.speed*pace*(this.boosting('rush')?1.5:1)*dt;
 Object.assign(e,position(e.d));if(e.d>=TOTAL){this.arrivals++;e.hp=0;this.lives-=e.kind==='brute'?3:1;this.events.push({type:'leak'});}}
 this.enemies=this.enemies.filter(e=>e.hp>0);if(this.lives<=0){this.lives=0;this.state=this.attacking?'won':'lost';this.active=false;return;}
-for(const t of this.towers){t.cooldown-=dt*(this.boosting('rapid')?1.6:1);t.recoil=Math.max(0,t.recoil-dt*4);let def=TYPES[t.type],range=def.range+(t.level-1)*18,targets=this.enemies.filter(e=>Math.hypot(e.x-t.x,e.y-t.y)<range).sort((a,b)=>b.d-a.d);if(t.cooldown<=0&&targets.length){let e=targets[0];t.cooldown=def.rate/(1+(t.level-1)*.18);t.recoil=1;this.shots.push({x:t.x,y:t.y,startX:t.x,startY:t.y,target:e,speed:t.type===1?650:490,damage:def.damage*Math.pow(1.6,t.level-1),type:t.type,color:def.color});this.events.push({type:'shoot',tower:t.type});}}
-for(const s of this.shots){let e=s.target,dx=e.x-s.x,dy=e.y-s.y,d=Math.hypot(dx,dy);if(d<s.speed*dt+8){s.hit=true;if(TYPES[s.type].splash){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<TYPES[s.type].splash)this.damage(a,s.damage*(a.kind==='shell'?.35:a.kind==='ember'?1.5:1));this.effects.push({x:e.x,y:e.y,life:.3,max:.3,color:'#fbc974',size:65});}else if(e.hp>0){this.damage(e,s.damage*(e.kind==='shell'&&s.type===1?1.6:1));if(s.type===2){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<65&&a.kind!=='ember')a.slow=2;this.effects.push({x:e.x,y:e.y,life:.4,max:.4,color:'#a4efff',size:55});}}}else{s.x+=dx/d*s.speed*dt;s.y+=dy/d*s.speed*dt;}}
+for(const t of this.towers){t.cooldown-=dt*(this.boosting('rapid')?1.6:1);t.recoil=Math.max(0,t.recoil-dt*4);let def=TYPES[t.type],range=def.range+(t.level-1)*18,targets=this.enemies.filter(e=>Math.hypot(e.x-t.x,e.y-t.y)<range).sort((a,b)=>b.d-a.d);if(t.cooldown<=0&&targets.length){let e=targets[0];t.cooldown=def.rate/(1+(t.level-1)*.18);t.recoil=1;this.shots.push({x:t.x,y:t.y,startX:t.x,startY:t.y,target:e,speed:t.type===1?650:490,damage:def.damage*Math.pow(1.6,t.level-1),type:t.type,color:def.color});this.events.push({type:'shoot',tower:t.type,x:t.x});}}
+for(const s of this.shots){let e=s.target,dx=e.x-s.x,dy=e.y-s.y,d=Math.hypot(dx,dy);if(d<s.speed*dt+8){s.hit=true;
+if(e.hp>0||TYPES[s.type].splash)this.events.push({type:'impact',tower:s.type,x:e.x});
+if(TYPES[s.type].splash){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<TYPES[s.type].splash)this.damage(a,s.damage*(a.kind==='shell'?.35:a.kind==='ember'?1.5:1));this.effects.push({x:e.x,y:e.y,life:.3,max:.3,color:'#fbc974',size:65});}else if(e.hp>0){this.damage(e,s.damage*(e.kind==='shell'&&s.type===1?1.6:1));if(s.type===2){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<65&&a.kind!=='ember')a.slow=2;this.effects.push({x:e.x,y:e.y,life:.4,max:.4,color:'#a4efff',size:55});}}}else{s.x+=dx/d*s.speed*dt;s.y+=dy/d*s.speed*dt;}}
 this.powerTime=this.powerTime<=dt+1e-9?0:this.powerTime-dt;
 this.shots=this.shots.filter(s=>!s.hit);this.enemies=this.enemies.filter(e=>e.hp>0);if(!this.queue.length&&!this.enemies.length){this.active=false;this.shots=[];if(this.attacking){
   this.state=this.wave===15?'lost':'ready';
-  if(this.state==='ready')this.prepareRaid();
+  if(this.state==='ready'){this.prepareRaid();this.events.push({type:'raidEnd',arrivals:this.arrivals});}
   return;
 }
 let bonus=55+this.wave*7;this.money+=bonus;this.events.push({type:'clear',value:bonus});this.state=this.wave===15?'won':'ready';}}

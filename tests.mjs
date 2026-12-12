@@ -257,3 +257,60 @@ test('music layers loop together, build during battle and fade independently of 
   assert.equal(beat[2],0);
   assert.equal(melody[2],0);
 });
+
+test('layered effects render cleanly and leave headroom over battle music',async()=>{
+  const {renderCue,shots}=await import('./dist/effects.js');
+  const {compose}=await import('./dist/music.js');
+  const {melody,rhythm}=compose();
+  const mix=melody.map((v,i)=>v*.085+rhythm[i]*.075);
+  const names=['select','dust','sock','shell','ember','undo','build','upgrade','sell',
+    'wave','boss',...shots,'burst','hit','pop','break','leak','score','rush','guard',
+    'rapid','snare','clear','victory','defeat'];
+  for(const name of names){
+    const data=renderCue(name);
+    const peak=data.reduce((max,n)=>Math.max(max,Math.abs(n)),0);
+    assert.ok(peak>.005&&peak<.25,name);
+    assert.equal(Math.abs(data[0]),0);
+    assert.ok(Math.abs(data.at(-1))<.0001);
+  }
+  const cues=[...shots,'burst','hit','pop','boss','rapid'].map(renderCue);
+  for(let start=0;start<220500;start+=2646){
+    for(const [n,clip] of cues.entries()){
+      if(n>5&&start%26460!==0)continue;
+      for(let i=0;i<clip.length;i++)mix[start+i]+=clip[i];
+    }
+  }
+  const peak=mix.reduce((max,n)=>Math.max(max,Math.abs(n)),0);
+  assert.ok(peak<.9,'mixed peak '+peak);
+});
+
+test('effect mixer limits crowded waves, reserves space for powers, and stops on mute',async()=>{
+  const {createEffects,shots}=await import('./dist/effects.js');
+  const voices=[],pans=[];
+  const context={
+    currentTime:1,
+    createBuffer(){return {copyToChannel(){}};},
+    createStereoPanner(){
+      const node={pan:{},connect(){}};
+      pans.push(node.pan);
+      return node;
+    },
+    createBufferSource(){
+      const voice={playbackRate:{},connect:n=>n,start(){voices.push(this);},stop(){this.stopped=true;}};
+      return voice;
+    }
+  };
+  const fx=createEffects(context);
+  for(const name of [...shots,'hit','pop','burst','hit'])fx.play(name,100);
+  assert.equal(voices.length,6);
+  assert.ok(pans[0].value<0);
+  fx.play('guard',1200);
+  assert.equal(voices.length,7);
+  assert.ok(pans.at(-1).value>0);
+  fx.stop();
+  assert.ok(voices.every(v=>v.stopped));
+  fx.play('hit');
+  fx.play('hit');
+  assert.equal(voices.length,8);
+  assert.equal(voices[7].buffer,voices[4].buffer);
+});

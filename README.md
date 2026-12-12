@@ -80,3 +80,7 @@ Between waves, check the battlefield caption for arrivals and hearts lost. Each 
 ## Music
 
 The original Buttonwood Waltz starts when you begin a game. Its music-box melody and plucked chords play softly during planning, with percussion joining during waves. The tempo stays steady at all game speeds. Use ♫ for music and the speaker for effects. Your browser remembers each setting separately when local storage is available.
+
+## Sound effects
+
+The speaker button controls effects independently of the music. Each defender, recruitment card and wave power has a distinct sound. Battlefield cues pan gently from left to right with their map position. A separate limit on overlapping combat sounds leaves space for boss arrivals, powers and results even at 3× speed. All effects are synthesized locally and cached during play.
