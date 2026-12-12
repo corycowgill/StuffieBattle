@@ -96,3 +96,43 @@ footer{min-height:0;padding:14px 8px 9px}.objective strong{color:#f0e1b9}.object
 .level-picker select{width:100%;display:block;margin:4px 0;padding:8px 3px;color:#214640;background:#fff6df;border:1px solid #bea778;border-radius:9px;font:inherit;cursor:pointer}
 .level-picker small{display:block;font-weight:500}
 @media(max-width:430px){.level-picker #route{width:26%}.level-picker{gap:7px}.level-picker select{font-size:12px}}
+#collection,#closeBook,#badge{
+  color:#224e47;background:#ffdd8d;border:1px solid #d3a956;border-radius:13px;
+  box-shadow:0 3px 0 #a37948;font-size:14px;padding:10px 13px
+}
+#collection{margin:10px 0 0 8px}
+#goal{font-size:13px;color:#27574c;font-weight:bold;margin:-6px 0 8px}
+#badge{position:absolute;right:16px;top:16px;display:flex;align-items:center;gap:6px;padding:3px 10px;font-size:15px}
+#badge canvas{width:46px;height:46px}
+#album{
+  width:min(680px,94vw);max-height:88dvh;overscroll-behavior:contain;
+  background:radial-gradient(#dec993 1px,transparent 1px) 0 0/16px 16px,#fff2cf;
+  border:5px solid #c99452;border-radius:23px;color:#214840;padding:0 20px 22px
+}
+#album::backdrop{background:#082f2be0}
+.book-head{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2;background:#fff2cf;padding:14px 0;font:600 23px 'Fredoka',sans-serif;border-bottom:2px dashed #b78950}
+#bookTip{font-size:14px}
+#album h3{font:600 18px 'Fredoka',sans-serif;margin:18px 0 10px}
+.stickerRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stickerRow button{display:flex;flex-direction:column;align-items:center;gap:5px;background:#fffaf0;border:2px dashed #c6ad79;border-radius:16px;padding:8px;color:#214840}
+.stickerRow button:disabled{opacity:1;filter:none}
+.stickerRow button:disabled canvas{opacity:.42;filter:grayscale(1)}
+.stickerRow canvas,#haul canvas,#prize canvas{width:82px;height:82px;filter:drop-shadow(0 4px 0 #d8c59d);flex-shrink:0}
+.stickerRow button[aria-pressed=true]{border:2px solid #39816c;background:#d1efda;box-shadow:0 3px 0 #39816c}
+.stickerRow span{font:500 13px/1.3 'DM Sans',sans-serif}
+#prize,#haul{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;font-size:14px;font-weight:bold}
+#prize{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);z-index:4;background:#fff2ce;color:#1c493f;pointer-events:none;border:3px solid #ecbb5e;border-radius:18px;padding:4px 15px;box-shadow:0 5px 15px #25403555}
+#prize canvas,#haul canvas{width:54px;height:54px}
+.sprinkle{position:absolute;left:50%;top:50%;width:7px;height:13px;border-radius:4px;pointer-events:none}
+@media(max-width:700px){
+  #album{padding:0 9px 14px}
+  .book-head{font-size:17px}
+  .stickerRow{gap:4px}
+  .stickerRow canvas{width:62px;height:62px}
+  .stickerRow button{font-size:13px;padding:6px 3px}
+  .stickerRow span{font-size:12px}
+  #badge{position:fixed;right:18px;top:134px;font-size:12px;z-index:3}
+  #badge canvas{width:30px;height:30px}
+  #collection{margin-left:0}
+  #prize{left:12px;transform:none;bottom:15%;max-width:280px}
+}

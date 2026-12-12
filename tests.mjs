@@ -433,3 +433,87 @@ test('all levels are winnable by both teams on Hard using earned buttons',()=>{
     assert.equal(g.state,'won',map.name+' '+side);
   }
 });
+
+import {stickers,stickerBook} from './dist/stickers.js';
+
+test('all twelve stickers can be earned independently on either team',()=>{
+  for(const team of ['attack','defend']){
+    const book=stickerBook();
+    for(const [chapter,map] of LEVELS.entries()){
+      const g=new Game(team,'medium',map);
+      assert.deepEqual(book.collect(g),[]);
+      if(g.attacking){
+        const order=[
+          ['dust','sock','shell','ember'],
+          ['mint','blob','dust'],
+          ['sock'],
+          ['shell','ember','blob','sour']
+        ][chapter];
+        g.money=240;
+        for(const kind of order)assert.ok(g.recruit(kind));
+        assert.deepEqual(book.collect(g),[],'shopping alone should not award stickers');
+        g.next();
+        g.lives=18;
+      }else{
+        g.money=1500;
+        for(let i=0;i<4;i++){
+          g.build(i,i);
+          g.upgrade(g.towers[i]);
+          g.upgrade(g.towers[i]);
+        }
+        g.next();
+        for(const kind of ['dust','spree','blob']){
+          g.spawnEnemy(kind);
+          g.damage(g.enemies.at(-1),10000);
+        }
+      }
+      if(chapter===2){
+        g.spawnEnemy('dust');
+        assert.ok(g.activate(0));
+        assert.equal(book.collect(g).length,1);
+        g.active=false;
+        g.state='ready';
+        if(g.attacking)g.recruit('sock');
+        assert.ok(g.next());
+        g.spawnEnemy('dust');
+        assert.ok(g.activate(1));
+      }
+      book.collect(g);
+      assert.ok(book.next(chapter).victory);
+      assert.equal(book.owned.size,chapter*3+2);
+      g.state='lost';
+      assert.deepEqual(book.collect(g),[]);
+      g.state='won';
+      assert.equal(book.collect(g).length,1);
+      assert.deepEqual(book.collect(g),[]);
+      assert.equal(book.next(chapter),undefined);
+    }
+    assert.equal(stickers.length,12);
+    assert.ok(book.complete);
+  }
+});
+
+test('a previous win unlocks the matching trophy and pinned stickers survive reloads',()=>{
+  const data=new Map([['stuffy.win.attack.hard.2','1']]);
+  const storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+  const book=stickerBook(storage);
+  assert.deepEqual([...book.owned],['ace']);
+  assert.equal(book.pin('baron'),false);
+  const g=new Game();
+  g.build(0,0);
+  book.collect(g);
+  assert.ok(book.pin('dust'));
+  const loaded=stickerBook(storage);
+  assert.equal(loaded.favorite,'dust');
+  assert.equal(loaded.owned.size,2);
+  assert.deepEqual(loaded.collect(g),[]);
+});
+
+test('storage errors leave a usable session sticker book',()=>{
+  function denied(){throw new Error('storage blocked');}
+  const book=stickerBook({getItem:denied,setItem:denied});
+  const g=new Game();
+  g.build(1,0);
+  assert.equal(book.collect(g).length,1);
+  assert.equal(book.favorite,'dust');
+});

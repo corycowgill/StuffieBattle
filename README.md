@@ -10,6 +10,12 @@ Defenders can preview each wave and track remaining enemies. Attackers can tap a
 
 Shell resists splash but takes extra Ranger damage. Ember ignores chill but takes extra splash damage. Attackers receive a free Brute every fifth wave.
 
+## Sticker book
+
+Collect three stickers per level. Each map has two challenges with different goals for each team, plus a victory sticker. You can earn the whole collection on either team at any difficulty. Finish a challenge and you keep the sticker even if the round ends in defeat.
+
+Open the book from the start screen, your battlefield badge or the results screen. Opening the book pauses combat. Tap an earned sticker to wear it on your badge. Wins from before the sticker update also count. The collection stays in this browser, or lasts for the session if local storage is blocked.
+
 ## Levels
 
 Pick any level on the start screen. The route preview shows the road, build pads and Town Hall. A check mark records wins for the selected team and difficulty on this browser. After a victory, Next Level keeps your team and difficulty and starts a fresh game with 20 town hearts.

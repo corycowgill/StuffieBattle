@@ -1,3 +1,4 @@
+import {stickers,stickerBook} from './stickers.js';
 import {createEffects,shots} from './effects.js';
 import {soundtrack} from './music.js';
 import {Game,PICKS,SPECIALS,RAIDERS,TYPES,LEVELS} from './engine.js';import {createRenderer,worldPoint,createModelPreviews,createWelcomeModel} from './render.js';
@@ -27,7 +28,7 @@ function unlockAudio(){
   }catch{ /* The game also runs without Web Audio. */ }
 }
 function syncMusic(){
-  mix?.(musicOn&&started&&!paused&&!terminal&&!document.hidden,game.active);
+  mix?.(musicOn&&started&&!album.open&&!paused&&!terminal&&!document.hidden,game.active);
 }
 function audioButton(id,on){
   const button=$('#'+id);
@@ -164,7 +165,7 @@ function powerUI(){
     button.classList.toggle('running',game.boosting(power.id));
   });
 }
-function updateUI(){syncMusic();powerUI();scoutWave();$('#lives').textContent=game.lives;$('#money').textContent=game.money;$('#wave').textContent=`${game.wave} / 15`;if(game.attacking)return raidUI();$('#next').disabled=game.active||['won','lost'].includes(game.state);$('#next').innerHTML=game.active?'WAVE IN PROGRESS':game.wave===0?'START WAVE <span>➜</span>':'NEXT WAVE <span>➜</span>';$('#waveHint').textContent=game.active?`${game.enemies.length+game.queue.length} uninvited guests left`:game.wave===15?'You did it, stitch by stitch!':`Wave ${game.wave+1}${game.preview().some(k=>RAIDERS[k].boss)?' · Boss incoming!':' · Ready when you are'}`;$('#status').textContent=paused?'Take a breather. Your pals will wait.':game.active?'Hold the line, little heroes!':selected>=0?`${TYPES[selected].name}: click a + pad to build.`:game.wave?recap():'A little preparation goes a long way.';document.querySelectorAll('.card').forEach((el,i)=>{el.classList.toggle('selected',selected===i);el.setAttribute('aria-pressed',selected===i);});$('#hint').textContent=selected>=0?TYPES[selected].role+' · click an empty pad':'Pick a pal. Find a perfect spot.';}
+function updateUI(){if(started&&!terminal)collect();syncMusic();powerUI();scoutWave();$('#lives').textContent=game.lives;$('#money').textContent=game.money;$('#wave').textContent=`${game.wave} / 15`;if(game.attacking)return raidUI();$('#next').disabled=game.active||['won','lost'].includes(game.state);$('#next').innerHTML=game.active?'WAVE IN PROGRESS':game.wave===0?'START WAVE <span>➜</span>':'NEXT WAVE <span>➜</span>';$('#waveHint').textContent=game.active?`${game.enemies.length+game.queue.length} uninvited guests left`:game.wave===15?'You did it, stitch by stitch!':`Wave ${game.wave+1}${game.preview().some(k=>RAIDERS[k].boss)?' · Boss incoming!':' · Ready when you are'}`;$('#status').textContent=paused?'Take a breather. Your pals will wait.':game.active?'Hold the line, little heroes!':selected>=0?`${TYPES[selected].name}: click a + pad to build.`:game.wave?recap():'A little preparation goes a long way.';document.querySelectorAll('.card').forEach((el,i)=>{el.classList.toggle('selected',selected===i);el.setAttribute('aria-pressed',selected===i);});$('#hint').textContent=selected>=0?TYPES[selected].role+' · click an empty pad':'Pick a pal. Find a perfect spot.';}
 function select(i){
   if(paused||!started)return;
   if(game.attacking){
@@ -200,6 +201,94 @@ for(const id of ['music','sound']){
   };
 }
 
+let storage;
+try{storage=window.localStorage;}catch{}
+const book=stickerBook(storage),album=$('#album');
+let earnedHere=[],prizeTimer;
+function paintBadge(){
+  const badge=$('#badge');
+  const count=book.owned.size+'/'+stickers.length;
+  if($('#collection'))$('#collection').textContent='★ Sticker book · '+count;
+  badge.replaceChildren(book.favorite?candyIcon(book.favorite):'★',count);
+  badge.title=book.next(game.chapter)?.goal(game.attacking)||'All three stickers collected!';
+}
+function openBook(){
+  const attacking=started?game.attacking:$('#team').value==='attack';
+  const chapter=started?game.chapter:$('#level').selectedIndex;
+  const pages=$('#pages');
+  pages.replaceChildren();
+  $('#albumTitle').textContent='My sticker book · '+book.owned.size+'/'+stickers.length;
+  $('#bookTip').textContent=(book.complete?'All stickers collected! ':attacking?'Attacker goals. ':'Defender goals. ')+'Tap a sticker you earned to wear it.';
+  for(let step=0;step<LEVELS.length;step++){
+    const i=(chapter+step)%LEVELS.length;
+    const title=document.createElement('h3');
+    title.textContent=(i+1)+' · '+LEVELS[i].name;
+    const row=document.createElement('div');
+    row.className='stickerRow';
+    for(const item of stickers.filter(s=>s.chapter===i)){
+      const has=book.owned.has(item.id);
+      const card=document.createElement('button');
+      card.disabled=!has;
+      card.setAttribute('aria-pressed',String(book.favorite===item.id));
+      card.innerHTML=`<strong>${item.name}</strong><span>${has?(book.favorite===item.id?'★ Wearing':'Pin to badge'):item.goal(attacking)}</span>`;
+      card.prepend(candyIcon(item.id));
+      card.onclick=()=>{
+        if(book.pin(item.id)){
+          paintBadge();
+          sound('select');
+          for(const other of pages.querySelectorAll('button:enabled')){
+            other.setAttribute('aria-pressed',String(other===card));
+            other.querySelector('span').textContent=other===card?'★ Wearing':'Pin to badge';
+          }
+        }
+      };
+      row.append(card);
+    }
+    pages.append(title,row);
+  }
+  album.showModal();
+  effects?.stop();
+  syncMusic();
+  album.scrollTop=0;
+}
+function celebrate(node){
+  if(!node.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  for(let i=0;i<20;i++){
+    const piece=document.createElement('i');
+    piece.className='sprinkle';
+    piece.style.background=['#ffd257','#f68d86','#8ce7da','#c9a3ff'][i%4];
+    const angle=i*Math.PI/10;
+    node.append(piece);
+    const move=piece.animate([
+      {transform:'translate(0,0)',opacity:1},
+      {transform:`translate(${Math.cos(angle)*115}px,${Math.sin(angle)*85}px) rotate(240deg)`,opacity:1,offset:.55},
+      {transform:`translate(${Math.cos(angle)*150}px,${Math.sin(angle)*90+85}px) rotate(480deg)`,opacity:0}
+    ],{duration:950,delay:i%4*30});
+    move.onfinish=()=>piece.remove();
+  }
+}
+function collect(){
+  const fresh=book.collect(game);
+  if(!fresh.length)return;
+  earnedHere.push(...fresh);
+  paintBadge();
+  $('.location small').textContent=$('#badge').title;
+  if(['won','lost'].includes(game.state))return;
+  const prize=$('#prize');
+  prize.replaceChildren(...fresh.map(s=>candyIcon(s.id)),'★ '+fresh.map(s=>s.name).join(' + ')+' earned!');
+  prize.hidden=false;
+  sound('upgrade');
+  celebrate(prize);
+  clearTimeout(prizeTimer);
+  prizeTimer=setTimeout(()=>prize.hidden=true,3000);
+}
+$('#collection').onclick=openBook;
+$('#badge').onclick=openBook;
+$('#closeBook').onclick=()=>album.close();
+album.onclose=()=>{if(started&&!terminal&&document.hidden&&!paused)togglePause();else syncMusic();};
+album.addEventListener('cancel',e=>e.stopPropagation());
+paintBadge();
+
 function progressKey(team,difficulty,index){
   return `stuffy.win.${team}.${difficulty}.${index}`;
 }
@@ -217,6 +306,8 @@ function refreshLevels(){
 function previewLevel(){
   const map=LEVELS[$('#level').selectedIndex];
   $('#terrain').textContent=map.terrain;
+  const goal=book.next($('#level').selectedIndex);
+  $('#goal').textContent=goal?'★ '+goal.goal($('#team').value==='attack'):'★ All three stickers collected!';
   const c=$('#route').getContext('2d');
   c.setTransform(300/1320,0,0,126/620,0,0);
   c.fillStyle=map.tiles[1];
@@ -242,6 +333,10 @@ $('#team').onchange=()=>{
 };
 function startLevel(index,team,difficulty){
   game=new Game(team,difficulty,LEVELS[index]);
+  earnedHere=[];
+  $('#prize').hidden=true;
+  $('#badge').hidden=false;
+  paintBadge();
   if(flat)draw=meadow(canvas,game.map);
   else draw.resetView();
   selected=hover=-1;
@@ -252,7 +347,7 @@ function startLevel(index,team,difficulty){
   $('#speed').textContent='1×';
   $('.location span').textContent=(`Level ${index+1} · ${team} · ${difficulty}`).toUpperCase();
   $('.location strong').textContent=game.map.name;
-  $('.location small').textContent=game.map.terrain;
+  $('.location small').textContent=$('#badge').title;
   $('#overlay').hidden=true;
 }
 function begin(){
@@ -291,12 +386,14 @@ $('#help').onclick=()=>{if(!started||terminal)return;let wasPaused=paused;paused
 <button id="closeHelp">GOT IT</button><button id="restart">NEW GAME</button>`);
 $('#restart').onclick=()=>location.reload();
 $('#closeHelp').onclick=()=>{$('#overlay').hidden=true;paused=wasPaused;syncMusic();};};$('.brand').onclick=e=>{e.preventDefault();$('#help').click();};
-document.addEventListener('keydown',e=>{if(!started||market.open||!$('#overlay').hidden)return;if(e.code==='Space'){e.preventDefault();togglePause();}if(e.key==='Escape'){selected=-1;inspected=null;showInspector();updateUI();}if(/^[1-4]$/.test(e.key))select(+e.key-1);if(e.key.toLowerCase()==='n')next();
+document.addEventListener('keydown',e=>{if(!started||market.open||album.open||!$('#overlay').hidden)return;if(e.code==='Space'){e.preventDefault();togglePause();}if(e.key==='Escape'){selected=-1;inspected=null;showInspector();updateUI();}if(/^[1-4]$/.test(e.key))select(+e.key-1);if(e.key.toLowerCase()==='n')next();
 if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
   if(e.code==='KeyQ')usePower(0);
   if(e.code==='KeyE')usePower(1);
 }});document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused&&$('#overlay').hidden)togglePause();});
 function finish(){
+  collect();
+  $('#prize').hidden=true;
   terminal=true;
   effects?.stop();
   syncMusic();
@@ -309,8 +406,21 @@ function finish(){
   const next=won&&index+1<LEVELS.length;
   dialog(`<div class="big-icon">${won?'🏆':'🧸'}</div>
     <h2>${game.map.name}</h2><p>${won?'Victory!':'Try again'} · ${recap()}<br>${game.lives} town hearts left</p>
+    <div id="haul"></div><button id="viewBook">STICKER BOOK</button>
     <button id="advance">${next?'NEXT LEVEL · '+LEVELS[index+1].name:'REPLAY LEVEL'}</button>
     <button id="restart">CHOOSE LEVEL</button>`);
+  $('#viewBook').onclick=openBook;
+  const haul=$('#haul');
+  for(const item of earnedHere){
+    const icon=candyIcon(item.id);
+    icon.setAttribute('aria-label',item.name);
+    icon.title=item.name;
+    haul.append(icon);
+  }
+  const goal=book.next(index);
+  if(goal)haul.append('★ '+goal.goal(game.attacking));
+  else haul.append('★ All three collected!');
+  if(won||earnedHere.length)celebrate(haul);
   $('#advance').onclick=()=>{
     startLevel(next?index+1:index,team,game.difficulty);
     sound('clear');
@@ -318,7 +428,7 @@ function finish(){
   };
   $('#restart').onclick=()=>location.reload();
 }
-function loop(ts){let dt=Math.min((ts-last)/1000,.05);last=ts;if(started&&!paused&&$('#overlay').hidden){for(let i=0;i<speed;i++)game.update(dt);for(const ev of game.events)battleSound(ev);game.events=[];if(frame%8===0){updateUI();if(inspected&&$('#inspector .upgrade'))$('#inspector .upgrade').disabled=inspected.level>=3||game.money<game.upgradeCost(inspected);}if(!terminal&&['won','lost'].includes(game.state))finish();}draw(game,{hover,selected,inspected,paused,started});frame++;requestAnimationFrame(loop);}
+function loop(ts){let dt=Math.min((ts-last)/1000,.05);last=ts;if(started&&!paused&&!album.open&&$('#overlay').hidden){for(let i=0;i<speed;i++)game.update(dt);for(const ev of game.events)battleSound(ev);game.events=[];if(frame%8===0){updateUI();if(inspected&&$('#inspector .upgrade'))$('#inspector .upgrade').disabled=inspected.level>=3||game.money<game.upgradeCost(inspected);}if(!terminal&&['won','lost'].includes(game.state))finish();}draw(game,{hover,selected,inspected,paused,started});frame++;requestAnimationFrame(loop);}
 const playButton=document.querySelector('#play');playButton.disabled=false;
 document.querySelector('#orbitLeft').onclick=()=>draw.orbit(-.22);
 document.querySelector('#orbitRight').onclick=()=>draw.orbit(.22);

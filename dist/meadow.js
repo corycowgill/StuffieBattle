@@ -1,6 +1,6 @@
 import {LEVELS,TYPES,PICKS,RAIDERS} from './engine.js';
 
-const colors={dust:'#bc94dc',sock:'#f2cb77',shell:'#63c9bc',ember:'#f48b57',brute:'#bd7959'};
+const colors={honey:'#ffba4d',dust:'#bc94dc',sock:'#f2cb77',shell:'#63c9bc',ember:'#f48b57',brute:'#bd7959'};
 const ink='#304c43';
 function disc(c,x,y,r,fill,stroke=ink,width=3){
   c.beginPath();
@@ -61,6 +61,35 @@ function pal(c,x,y,r,color,kind){
     disc(c,0,15,5,'#ff785c');
     c.fillStyle=ink;c.fillRect(-21,13,42,4);
   }
+  if(kind==='sock'){
+    c.fillStyle='#df6558';
+    c.beginPath();c.moveTo(-24,-18);c.quadraticCurveTo(-8,-51,23,-36);
+    c.lineTo(17,-16);c.closePath();c.fill();c.stroke();
+    c.fillStyle='#fff1d1';c.fillRect(-24,-23,46,8);c.strokeRect(-24,-23,46,8);
+    disc(c,24,-35,7,'#fff1d1');
+  }
+  if(kind==='brute'){
+    c.fillStyle='#844c42';c.fillRect(-15,-26,25,12);
+    c.fillStyle='#ffe8be';c.font='bold 13px sans-serif';c.textAlign='center';
+    c.textBaseline='middle';c.fillText('××',-3,-20);
+    for(const side of [-1,1])disc(c,side*11,-4,3,'#eab85b','transparent');
+  }
+  if(kind==='shell'){
+    c.strokeStyle='#164e50';c.lineWidth=6;
+    c.beginPath();c.arc(0,0,27,Math.PI,2*Math.PI);c.stroke();
+    c.strokeStyle='#ffd273';c.lineWidth=4;
+    c.beginPath();c.moveTo(-29,-14);c.lineTo(29,-14);c.stroke();
+  }
+  if(kind==='ember'){
+    c.fillStyle='#ffd467';
+    c.beginPath();c.moveTo(-14,-19);c.lineTo(-10,-38);c.lineTo(0,-29);
+    c.lineTo(10,-44);c.lineTo(14,-19);c.closePath();c.fill();c.stroke();
+  }
+  if(kind==='honey'){
+    c.fillStyle='#df614c';
+    c.beginPath();c.moveTo(-18,24);c.lineTo(18,36);c.lineTo(18,24);c.lineTo(-18,36);c.fill();
+    disc(c,0,30,5,'#e55541');
+  }
   if(kind==='baron')disc(c,11,-4,9,'transparent','#ffe476',2);
   if(kind==='sour')for(const x of [-10,10])disc(c,x,11,3,'white','transparent');
   c.restore();
@@ -68,7 +97,7 @@ function pal(c,x,y,r,color,kind){
 export function candyIcon(kind){
   const icon=document.createElement('canvas');
   icon.width=icon.height=136;
-  pal(icon.getContext('2d'),68,76,35,RAIDERS[kind].color,kind);
+  pal(icon.getContext('2d'),68,76,35,RAIDERS[kind]?.color||colors[kind],kind);
   return icon;
 }
 export function portraits(container,attack){

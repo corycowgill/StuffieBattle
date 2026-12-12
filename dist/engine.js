@@ -77,6 +77,8 @@ this.difficulty=difficulty;
 this.scale=difficultyScale[difficulty];
 this.money=350;this.lives=20;this.wave=0;this.enemies=[];this.towers=[];this.shots=[];this.effects=[];this.queue=[];this.active=false;this.state='ready';this.kills=0;this.time=0;this.spawn=0;this.events=[];
 this.lastOrder=[];
+this.defeated=new Set();
+this.usedPowers=new Set();
 this.counter=null;
 if(this.attacking)this.prepareRaid();
 }
@@ -90,6 +92,7 @@ canActivate(index){
 activate(index){
   if(!this.canActivate(index))return false;
   this.power=this.powers[index];
+  this.usedPowers.add(this.power.id);
   this.powerTime=this.power.duration;
   const targets=this.power.id==='rapid'?this.towers:this.enemies;
   for(const {x,y,kind} of targets){
@@ -184,7 +187,7 @@ damage(e,n,type){
   if(!n)return;
   if(this.enemies.some(a=>a!==e&&a.kind==='baron'&&a.hp>0&&Math.abs(a.d-e.d)<100))n*=.75;
   if(this.boosting('guard'))n*=.6;
-e.hp-=e.kind===this.counter?n*1.6:n;e.flash=.1;if(e.hp<=0){this.money+=e.reward;this.kills++;this.events.push({type:'pop',kind:e.kind,x:e.x,y:e.y,value:e.reward});this.effects.push({x:e.x,y:e.y,life:.45,max:.45,color:'#ffe0a4',size:30,reward:e.reward});}}
+e.hp-=e.kind===this.counter?n*1.6:n;e.flash=.1;if(e.hp<=0){this.money+=e.reward;this.kills++;this.defeated.add(e.kind);this.events.push({type:'pop',kind:e.kind,x:e.x,y:e.y,value:e.reward});this.effects.push({x:e.x,y:e.y,life:.45,max:.45,color:'#ffe0a4',size:30,reward:e.reward});}}
 update(dt){if(['won','lost'].includes(this.state))return;this.time+=dt;this.effects.forEach(e=>e.life-=dt);this.effects=this.effects.filter(e=>e.life>0);if(!this.active)return;this.spawn-=dt;if(this.queue.length&&this.spawn<=0){this.spawnEnemy(this.queue.shift());}
 for(const e of this.enemies){if(e.hp<=0)continue;e.slow=Math.max(0,e.slow-dt);e.flash=Math.max(0,e.flash-dt);
 const chilled=this.boosting('snare')&&e.kind!=='ember';
