@@ -13,15 +13,50 @@ export const RAIDERS = {
 export const PICKS = ['dust','sock','shell','ember'];
 const difficultyScale = {easy:.78, medium:1, hard:1.25};
 
+const powers={
+  attack:[
+    {id:'rush',name:'Sprint',duration:3,color:'#ffda72',detail:'Move 50% faster'},
+    {id:'guard',name:'Shield',duration:4,color:'#81f1c9',detail:'Take 40% less damage'}
+  ],
+  defend:[
+    {id:'rapid',name:'Rapid fire',duration:4,color:'#ffb777',detail:'Towers reload 60% faster'},
+    {id:'snare',name:'Deep chill',duration:3,color:'#97edff',detail:'Slow all but Ember by 70%'}
+  ]
+};
+
 export class Game{
 constructor(team='defend', difficulty='medium'){
 this.attacking=team==='attack';
+this.powers=this.attacking?powers.attack:powers.defend;
+this.power=null;
+this.powerTime=0;
 this.difficulty=difficulty;
 this.scale=difficultyScale[difficulty];
 this.money=350;this.lives=20;this.wave=0;this.enemies=[];this.towers=[];this.shots=[];this.effects=[];this.queue=[];this.active=false;this.state='ready';this.kills=0;this.time=0;this.spawn=0;this.events=[];
 this.lastOrder=[];
 this.counter=null;
 if(this.attacking)this.prepareRaid();
+}
+canActivate(index){
+  const choice=this.powers[index];
+  if(!Number.isInteger(index)||!choice||!this.active||this.power||!this.enemies.length)return false;
+  if(choice.id==='rapid')return this.towers.length>0;
+  if(choice.id==='snare')return this.enemies.some(e=>e.kind!=='ember');
+  return true;
+}
+activate(index){
+  if(!this.canActivate(index))return false;
+  this.power=this.powers[index];
+  this.powerTime=this.power.duration;
+  const targets=this.power.id==='rapid'?this.towers:this.enemies;
+  for(const {x,y,kind} of targets){
+    if(this.power.id==='snare'&&kind==='ember')continue;
+    this.effects.push({x,y,size:55,life:.55,max:.55,color:this.power.color});
+  }
+  return true;
+}
+boosting(id){
+  return this.active&&this.powerTime>0&&this.power?.id===id;
 }
 prepareRaid(){
   // A strict majority gives the town a predictable target for one wave.
@@ -70,6 +105,10 @@ next(){
   if(this.state!=='ready'||(this.attacking&&!this.queue.length))return false;
   if(this.attacking)this.lastOrder=[...this.queue];
   this.queue=this.preview();
+  this.power=null;
+  this.powerTime=0;
+  this.waveStartHearts=this.lives;
+  this.arrivals=0;
   this.wave++;
   this.active=true;
   this.state='playing';
@@ -84,12 +123,18 @@ spawnEnemy(kind){
     reward:this.attacking?0:unit.reward,slow:0,flash:0,seed:this.time});
   this.spawn=this.attacking?.48:Math.max(.35,.95-this.wave*.025);
 }
-damage(e,n){if(e.hp<=0)return;e.hp-=e.kind===this.counter?n*1.6:n;e.flash=.1;if(e.hp<=0){this.money+=e.reward;this.kills++;this.events.push({type:'pop',x:e.x,y:e.y,value:e.reward});this.effects.push({x:e.x,y:e.y,life:.45,max:.45,color:'#ffe0a4',size:30,reward:e.reward});}}
+damage(e,n){if(e.hp<=0)return;if(this.boosting('guard'))n*=.6;
+e.hp-=e.kind===this.counter?n*1.6:n;e.flash=.1;if(e.hp<=0){this.money+=e.reward;this.kills++;this.events.push({type:'pop',x:e.x,y:e.y,value:e.reward});this.effects.push({x:e.x,y:e.y,life:.45,max:.45,color:'#ffe0a4',size:30,reward:e.reward});}}
 update(dt){if(['won','lost'].includes(this.state))return;this.time+=dt;this.effects.forEach(e=>e.life-=dt);this.effects=this.effects.filter(e=>e.life>0);if(!this.active)return;this.spawn-=dt;if(this.queue.length&&this.spawn<=0){this.spawnEnemy(this.queue.shift());}
-for(const e of this.enemies){if(e.hp<=0)continue;e.slow=Math.max(0,e.slow-dt);e.flash=Math.max(0,e.flash-dt);e.d+=e.speed*(e.slow>0?.45:1)*dt;Object.assign(e,position(e.d));if(e.d>=TOTAL){e.hp=0;this.lives-=e.kind==='brute'?3:1;this.events.push({type:'leak'});}}
+for(const e of this.enemies){if(e.hp<=0)continue;e.slow=Math.max(0,e.slow-dt);e.flash=Math.max(0,e.flash-dt);
+const chilled=this.boosting('snare')&&e.kind!=='ember';
+const pace=chilled?.3:e.slow>0?.45:1;
+e.d+=e.speed*pace*(this.boosting('rush')?1.5:1)*dt;
+Object.assign(e,position(e.d));if(e.d>=TOTAL){this.arrivals++;e.hp=0;this.lives-=e.kind==='brute'?3:1;this.events.push({type:'leak'});}}
 this.enemies=this.enemies.filter(e=>e.hp>0);if(this.lives<=0){this.lives=0;this.state=this.attacking?'won':'lost';this.active=false;return;}
-for(const t of this.towers){t.cooldown-=dt;t.recoil=Math.max(0,t.recoil-dt*4);let def=TYPES[t.type],range=def.range+(t.level-1)*18,targets=this.enemies.filter(e=>Math.hypot(e.x-t.x,e.y-t.y)<range).sort((a,b)=>b.d-a.d);if(t.cooldown<=0&&targets.length){let e=targets[0];t.cooldown=def.rate/(1+(t.level-1)*.18);t.recoil=1;this.shots.push({x:t.x,y:t.y,startX:t.x,startY:t.y,target:e,speed:t.type===1?650:490,damage:def.damage*Math.pow(1.6,t.level-1),type:t.type,color:def.color});this.events.push({type:'shoot',tower:t.type});}}
+for(const t of this.towers){t.cooldown-=dt*(this.boosting('rapid')?1.6:1);t.recoil=Math.max(0,t.recoil-dt*4);let def=TYPES[t.type],range=def.range+(t.level-1)*18,targets=this.enemies.filter(e=>Math.hypot(e.x-t.x,e.y-t.y)<range).sort((a,b)=>b.d-a.d);if(t.cooldown<=0&&targets.length){let e=targets[0];t.cooldown=def.rate/(1+(t.level-1)*.18);t.recoil=1;this.shots.push({x:t.x,y:t.y,startX:t.x,startY:t.y,target:e,speed:t.type===1?650:490,damage:def.damage*Math.pow(1.6,t.level-1),type:t.type,color:def.color});this.events.push({type:'shoot',tower:t.type});}}
 for(const s of this.shots){let e=s.target,dx=e.x-s.x,dy=e.y-s.y,d=Math.hypot(dx,dy);if(d<s.speed*dt+8){s.hit=true;if(TYPES[s.type].splash){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<TYPES[s.type].splash)this.damage(a,s.damage*(a.kind==='shell'?.35:a.kind==='ember'?1.5:1));this.effects.push({x:e.x,y:e.y,life:.3,max:.3,color:'#fbc974',size:65});}else if(e.hp>0){this.damage(e,s.damage*(e.kind==='shell'&&s.type===1?1.6:1));if(s.type===2){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<65&&a.kind!=='ember')a.slow=2;this.effects.push({x:e.x,y:e.y,life:.4,max:.4,color:'#a4efff',size:55});}}}else{s.x+=dx/d*s.speed*dt;s.y+=dy/d*s.speed*dt;}}
+this.powerTime=this.powerTime<=dt+1e-9?0:this.powerTime-dt;
 this.shots=this.shots.filter(s=>!s.hit);this.enemies=this.enemies.filter(e=>e.hp>0);if(!this.queue.length&&!this.enemies.length){this.active=false;this.shots=[];if(this.attacking){
   this.state=this.wave===15?'lost':'ready';
   if(this.state==='ready')this.prepareRaid();

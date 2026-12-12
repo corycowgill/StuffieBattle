@@ -132,3 +132,82 @@ test('Hard counters a strict majority for one wave only',()=>{
   playWave(g);
   assert.equal(g.counter,null);
 });
+
+function liveWave(team){
+  const g=new Game(team);
+  if(g.attacking)g.recruit('sock');
+  assert.equal(g.activate(0),false);
+  g.next();
+  assert.equal(g.activate(1),false);
+  g.update(.21);
+  return g;
+}
+
+test('Sprint lasts three game seconds and the shared charge resets next wave',()=>{
+  const g=liveWave('attack');
+  const runner=g.enemies[0];
+  g.towers=[];
+  const start=runner.d;
+  assert.equal(g.activate(0),true);
+  assert.equal(g.activate(1),false);
+  for(let i=0;i<60;i++)g.update(.05);
+  assert.ok(Math.abs(runner.d-start-runner.speed*4.5)<1e-6);
+  assert.equal(g.powerTime,0);
+  assert.equal(g.activate(1),false);
+  for(let i=0;i<1000&&g.active;i++)g.update(.05);
+  assert.equal(g.state,'ready');
+  g.recruit('sock');
+  g.next();
+  g.update(.21);
+  assert.equal(g.activate(1),true);
+});
+
+test('Shield reduces damage by 40 percent and expires',()=>{
+  const g=liveWave('attack');
+  const runner=g.enemies[0];
+  g.towers=[];
+  assert.ok(g.activate(1));
+  g.damage(runner,10);
+  assert.equal(runner.hp,runner.max-6);
+  for(let i=0;i<80;i++)g.update(.05);
+  g.damage(runner,10);
+  assert.equal(runner.hp,runner.max-16);
+});
+
+test('Deep chill skips Ember and cannot be wasted on Ember alone',()=>{
+  const g=liveWave('defend');
+  g.enemies=[];
+  g.spawnEnemy('ember');
+  assert.equal(g.activate(1),false);
+  g.spawnEnemy('dust');
+  assert.ok(g.activate(1));
+  g.update(.05);
+  const [ember,dust]=g.enemies;
+  assert.equal(ember.d,ember.speed*.05);
+  assert.equal(dust.d,dust.speed*.3*.05);
+});
+
+test('Rapid fire needs a defender and accelerates existing reloads',()=>{
+  const g=liveWave('defend');
+  assert.equal(g.activate(0),false);
+  g.build(1,0);
+  g.towers[0].cooldown=1;
+  assert.ok(g.activate(0));
+  g.update(.05);
+  assert.ok(Math.abs(g.towers[0].cooldown-.92)<1e-6);
+  assert.equal(g.activate(1),false);
+});
+
+test('wave recap distinguishes Brute arrivals from hearts lost',()=>{
+  const g=new Game();
+  g.next();
+  g.queue=[];
+  g.spawnEnemy('brute');
+  g.enemies[0].d=TOTAL;
+  g.update(.04);
+  assert.equal(g.arrivals,1);
+  assert.equal(g.waveStartHearts-g.lives,3);
+  g.next();
+  assert.equal(g.arrivals,0);
+  assert.equal(g.waveStartHearts,17);
+});

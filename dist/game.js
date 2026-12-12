@@ -19,7 +19,7 @@ function raidUI(){
   $('#next').disabled=!ready||!game.queue.length;
   $('#next').textContent=game.active?'ON THE MARCH':'SEND WAVE ➜';
   $('#waveHint').textContent=game.active?(game.queue.length+game.enemies.length)+' remaining':'Wave '+(game.wave+1)+((game.wave+1)%5?'':' + Brute');
-  $('#status').textContent=game.active?'Reach Town Hall!':'Tap cards to add · Tap lineup to refund';
+  $('#status').textContent=game.active?'Reach Town Hall!':game.wave?recap():'Tap cards to add · Tap lineup to refund';
   $('#undo').disabled=paused||!ready||!game.queue.length;
   $('#repeat').disabled=paused||!ready||!!game.queue.length||!game.lastOrder.length;
   $('#scout').textContent=game.counter
@@ -68,7 +68,29 @@ function scoutWave(){
     return chip;
   }));
 }
-function updateUI(){scoutWave();$('#lives').textContent=game.lives;$('#money').textContent=game.money;$('#wave').textContent=`${game.wave} / 15`;if(game.attacking)return raidUI();$('#next').disabled=game.active||['won','lost'].includes(game.state);$('#next').innerHTML=game.active?'WAVE IN PROGRESS':game.wave===0?'START WAVE <span>➜</span>':'NEXT WAVE <span>➜</span>';$('#waveHint').textContent=game.active?`${game.enemies.length+game.queue.length} uninvited guests left`:game.wave===15?'You did it, stitch by stitch!':`Wave ${game.wave+1}${(game.wave+1)%5===0?' · Boss incoming!':' · Ready when you are'}`;$('#status').textContent=paused?'Take a breather. Your pals will wait.':game.active?'Hold the line, little heroes!':selected>=0?`${TYPES[selected].name}: click a + pad to build.`:game.wave?'A wave well defended. Time to stitch up your strategy.':'A little preparation goes a long way.';document.querySelectorAll('.card').forEach((el,i)=>{el.classList.toggle('selected',selected===i);el.setAttribute('aria-pressed',selected===i);});$('#hint').textContent=selected>=0?TYPES[selected].role+' · click an empty pad':'Pick a pal. Find a perfect spot.';}
+function recap(){
+  const lost=game.waveStartHearts-game.lives;
+  return `Wave ${game.wave} · ${game.arrivals} through · ${lost} ♥ lost`;
+}
+function usePower(index){
+  if(paused||!$('#overlay').hidden||!game.activate(index))return;
+  beep(920,.25);
+  toast(game.power.detail+' for '+game.power.duration+' seconds');
+  updateUI();
+}
+function powerUI(){
+  $('#powers').hidden=!game.active;
+  $('#repeat').hidden=$('#undo').hidden=!game.attacking||game.active;
+  if(!game.active)return;
+  $('#charge').textContent=!game.power?'Pick one':game.powerTime>0
+    ? game.power.name+' · '+game.powerTime.toFixed(1)+'s':'Used this wave';
+  game.powers.forEach((power,i)=>{
+    const button=$('#power'+i);
+    button.disabled=paused||!game.canActivate(i);
+    button.classList.toggle('running',game.boosting(power.id));
+  });
+}
+function updateUI(){powerUI();scoutWave();$('#lives').textContent=game.lives;$('#money').textContent=game.money;$('#wave').textContent=`${game.wave} / 15`;if(game.attacking)return raidUI();$('#next').disabled=game.active||['won','lost'].includes(game.state);$('#next').innerHTML=game.active?'WAVE IN PROGRESS':game.wave===0?'START WAVE <span>➜</span>':'NEXT WAVE <span>➜</span>';$('#waveHint').textContent=game.active?`${game.enemies.length+game.queue.length} uninvited guests left`:game.wave===15?'You did it, stitch by stitch!':`Wave ${game.wave+1}${(game.wave+1)%5===0?' · Boss incoming!':' · Ready when you are'}`;$('#status').textContent=paused?'Take a breather. Your pals will wait.':game.active?'Hold the line, little heroes!':selected>=0?`${TYPES[selected].name}: click a + pad to build.`:game.wave?recap():'A little preparation goes a long way.';document.querySelectorAll('.card').forEach((el,i)=>{el.classList.toggle('selected',selected===i);el.setAttribute('aria-pressed',selected===i);});$('#hint').textContent=selected>=0?TYPES[selected].role+' · click an empty pad':'Pick a pal. Find a perfect spot.';}
 function select(i){
   if(paused||!started)return;
   if(game.attacking){
@@ -98,6 +120,12 @@ function begin(){
   game=new Game($('#team').value,$('#difficulty').value.toLowerCase());
   $('.location span').textContent=($('#team').value+' · '+game.difficulty).toUpperCase();
   $('#lineup').hidden=false;
+  game.powers.forEach((power,i)=>{
+    const button=$('#power'+i);
+    button.textContent=(i?'E':'Q')+' · '+power.name+' · '+power.duration+'s';
+    button.title=power.detail+' for '+power.duration+' seconds';
+    button.onclick=()=>usePower(i);
+  });
   $('#undo').hidden=$('#repeat').hidden=!game.attacking;
   if(game.attacking){
     $('.objective strong').textContent='Reach Town Hall';
@@ -118,15 +146,20 @@ function dialog(html){$('#overlay').innerHTML=`<div class="dialog">${html}</div>
 $('#help').onclick=()=>{if(!started||terminal)return;let wasPaused=paused;paused=true;dialog(`<h2>Battle guide</h2><p>${game.attacking?
 'Tap cards repeatedly to set marching order. Tap a queued unit to refund it. Repeat restores the last lineup when empty. On Hard, any unit making up more than half your picks takes 60% more damage next wave. Spend your budget before sending each wave. Buttons reset and town defenses grow each round. Take all 20 hearts by wave 15.':
 'Choose a defender and tap a + pad. Tap a defender to upgrade or sell. Earn buttons for each defeat and keep at least one heart through wave 15.'}</p>
+<p>Choose one power per wave once enemies appear. ${game.powers.map((p,i)=>(i?'E':'Q')+' · '+p.name+' — '+p.detail+' for '+p.duration+' seconds.').join(' ')}</p>
 <p>Dust is cheap but fragile. Sock runs fast but can be chilled. Shell resists splash but takes extra Ranger damage. Ember ignores chill but takes extra splash damage. Every fifth wave adds a slow Brute worth three hearts.</p>
 <button id="closeHelp">GOT IT</button><button id="restart">NEW GAME</button>`);
 $('#restart').onclick=()=>location.reload();
 $('#closeHelp').onclick=()=>{$('#overlay').hidden=true;paused=wasPaused;};};$('.brand').onclick=e=>{e.preventDefault();$('#help').click();};
-document.addEventListener('keydown',e=>{if(!started||!$('#overlay').hidden)return;if(e.code==='Space'){e.preventDefault();togglePause();}if(e.key==='Escape'){selected=-1;inspected=null;showInspector();updateUI();}if(/^[1-4]$/.test(e.key))select(+e.key-1);if(e.key.toLowerCase()==='n')next();});document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused&&$('#overlay').hidden)togglePause();});
+document.addEventListener('keydown',e=>{if(!started||!$('#overlay').hidden)return;if(e.code==='Space'){e.preventDefault();togglePause();}if(e.key==='Escape'){selected=-1;inspected=null;showInspector();updateUI();}if(/^[1-4]$/.test(e.key))select(+e.key-1);if(e.key.toLowerCase()==='n')next();
+if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  if(e.code==='KeyQ')usePower(0);
+  if(e.code==='KeyE')usePower(1);
+}});document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused&&$('#overlay').hidden)togglePause();});
 function finish(){terminal=true;let won=game.state==='won';beep(won?950:180,.6);const message=game.attacking?(won?'Your crew took the last heart!':'The town held out for 15 waves.'):(won?'Buttonwood is safe!':'The raiders reached Town Hall.');
-dialog(`<div class="big-icon">${won?'🏆':'🧸'}</div><h2>${won?'Victory!':'Try again'}</h2><p>${message}<br>Wave ${game.wave} · ${game.lives} town hearts</p><button id="restart">PLAY AGAIN ➜</button>`);
+dialog(`<div class="big-icon">${won?'🏆':'🧸'}</div><h2>${won?'Victory!':'Try again'}</h2><p>${message}<br>${recap()}<br>${game.lives} town hearts left</p><button id="restart">PLAY AGAIN ➜</button>`);
 $('#restart').onclick=()=>location.reload();}
-function loop(ts){let dt=Math.min((ts-last)/1000,.05);last=ts;if(started&&!paused&&$('#overlay').hidden){for(let i=0;i<speed;i++)game.update(dt);for(const ev of game.events){if(ev.type==='pop'&&Math.random()<.3)beep(500+Math.random()*300,.045,.012);if(ev.type==='leak'){beep(160,.18);toast('A guest slipped through! Town hearts lost.');}if(ev.type==='clear'){beep(850,.25);toast(`Wave stitched up! +${ev.value} bonus buttons`);}if(ev.type==='shoot'&&Math.random()<.1)beep(ev.tower===2?1100:320,.04,.006);}game.events=[];if(frame%8===0){updateUI();if(inspected&&$('#inspector .upgrade'))$('#inspector .upgrade').disabled=inspected.level>=3||game.money<game.upgradeCost(inspected);}if(!terminal&&['won','lost'].includes(game.state))finish();}draw(game,{hover,selected,inspected,paused,started});frame++;requestAnimationFrame(loop);}
+function loop(ts){let dt=Math.min((ts-last)/1000,.05);last=ts;if(started&&!paused&&$('#overlay').hidden){for(let i=0;i<speed;i++)game.update(dt);for(const ev of game.events){if(ev.type==='pop'&&Math.random()<.3)beep(500+Math.random()*300,.045,.012);if(ev.type==='leak'){beep(160,.18);toast(game.attacking?'Your crew reached Town Hall!':'A guest slipped through! Town hearts lost.');}if(ev.type==='clear'){beep(850,.25);toast(`Wave stitched up! +${ev.value} bonus buttons`);}if(ev.type==='shoot'&&Math.random()<.1)beep(ev.tower===2?1100:320,.04,.006);}game.events=[];if(frame%8===0){updateUI();if(inspected&&$('#inspector .upgrade'))$('#inspector .upgrade').disabled=inspected.level>=3||game.money<game.upgradeCost(inspected);}if(!terminal&&['won','lost'].includes(game.state))finish();}draw(game,{hover,selected,inspected,paused,started});frame++;requestAnimationFrame(loop);}
 const playButton=document.querySelector('#play');playButton.disabled=false;
 document.querySelector('#orbitLeft').onclick=()=>draw.orbit(-.22);
 document.querySelector('#orbitRight').onclick=()=>draw.orbit(.22);

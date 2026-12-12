@@ -57,3 +57,14 @@ footer{min-height:0;padding:14px 8px 9px}.objective strong{color:#f0e1b9}.object
 }
 .welcome.flat .welcome-art canvas{object-fit:cover}
 .portrait canvas{max-width:100%;max-height:100%;object-fit:contain}
+#powers:not([hidden]){display:flex;align-items:center;gap:8px}
+#charge{color:#ffe5ac;font-weight:700;font-variant-numeric:tabular-nums}
+#powers button{padding:7px 11px;border-radius:9px;background:#ffcf84;color:#193d37;font-size:13px}
+#powers button:last-child{background:#a3e4dd}
+#powers button.running{opacity:1;filter:none;box-shadow:0 0 10px #ffe3a4}
+@media(max-width:850px){
+  #lineup:not([hidden]){flex-wrap:wrap}
+  #powers:not([hidden]){flex-basis:100%;justify-content:center;order:2;gap:5px}
+  #powers button,#charge{font-size:11px}
+  #powers button{padding:9px 6px}
+}

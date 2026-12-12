@@ -65,3 +65,14 @@ Includes browser-module syntax checks, tower economy, complete campaign simulati
 To update the rendering library intentionally, run `npm ci`, update the pinned Three.js version, then `npm run vendor`. The vendor helper copies the matching module/core pair, geometry utility, and license into the static deployment directory.
 
 Art and material notes: [ART-DIRECTION.md](ART-DIRECTION.md).
+
+## Wave powers
+
+Once enemies appear, click a power or press Q or E. Both powers share one charge per wave. Timers use game time, so pausing stops the countdown and higher game speeds shorten the decision window.
+
+| Team | Q | E |
+| --- | --- | --- |
+| Attack | Sprint increases movement speed by 50% for 3 seconds | Shield reduces damage taken by 40% for 4 seconds |
+| Defend | Rapid fire speeds up tower reloads by 60% for 4 seconds | Deep chill slows every enemy except Ember by 70% for 3 seconds |
+
+Between waves, check the battlefield caption for arrivals and hearts lost. Each Brute can take three hearts.
