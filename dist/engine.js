@@ -1,3 +1,4 @@
+import {createHero,nearby,advanceHero,towerStats} from './adventure.js';
 export const TYPES=[{name:'Button Blaster',short:'BLASTER',role:'Splash damage',cost:100,range:170,damage:26,rate:1.15,color:'#ed9b5f',splash:65},{name:'Bunny Ranger',short:'RANGER',role:'Long range',cost:125,range:240,damage:32,rate:.85,color:'#8bc47b'},{name:'Frost Flipper',short:'FROST',role:'Chills enemies',cost:150,range:145,damage:8,rate:.75,color:'#95e1ef',slow:true},{name:'Stitch Engineer',short:'ENGINEER',role:'Rapid fire',cost:175,range:155,damage:11,rate:.19,color:'#ffd477'}];
 export const PATH=[[72,254],[113,267],[159,274],[205,311],[256,350],[449,354],[485,344],[529,293],[572,244],[602,240],[724,241],[766,270],[822,337],[869,370],[1009,373],[1045,351],[1075,298],[1107,245],[1150,219],[1154,173]];
 export const PADS=[[205,210],[355,270],[410,455],[555,380],[675,155],[715,365],[900,275],[950,465],[1165,335],[1130,435]];
@@ -82,7 +83,9 @@ export const MODES={
 };
 
 export class Game{
-constructor(team='defend', difficulty='medium',map=LEVELS[0],mode='campaign'){
+constructor(team='defend', difficulty='medium',map=LEVELS[0],mode='campaign',options={}){
+this.hero=createHero(options.hero);
+this.encore=!!options.encore;
 this.modeId=mode;
 this.mode=MODES[mode];
 this.quick=mode==='quick';
@@ -104,6 +107,42 @@ this.defeated=new Set();
 this.usedPowers=new Set();
 this.counter=null;
 if(this.attacking)this.prepareRaid();
+}
+moveHero(x,y){
+  const h=this.hero;
+  if(!h||!Number.isFinite(x)||!Number.isFinite(y)||!['playing','ready'].includes(this.state))return false;
+  h.tx=Math.max(60,Math.min(1260,x));
+  h.ty=Math.max(80,Math.min(540,y));
+  return true;
+}
+heroPower(){
+  const h=this.hero;
+  if(!h||h.used||!this.active)return false;
+  const targets=(h.id==='fox'?this.towers:this.enemies).filter(u=>nearby(h,u)&&(h.id==='fox'||u.hp>0));
+  if(!targets.length)return false;
+  if(h.id==='bear'&&this.attacking&&targets.every(e=>e.hp===e.max))return false;
+  h.used=true;
+  if(h.id==='fox')h.warp=4;
+  else for(const e of targets){
+    if(h.id==='bunny'){
+      e.d=Math.max(0,Math.min(this.map.total,e.d+(this.attacking?120:-120)));
+      Object.assign(e,this.map.position(e.d));
+    }else if(this.attacking)e.hp=Math.min(e.max,e.hp+e.max*.3);
+    else this.damage(e,e.max*.3);
+  }
+  this.effects.push({x:h.x,y:h.y,size:h.radius,max:.6,life:.6,color:h.color});
+  return true;
+}
+evolve(t,branch){
+  if(this.attacking||!this.towers.includes(t)||t.level!==3||t.branch!=null||
+    ![0,1].includes(branch)||!['ready','playing'].includes(this.state))return false;
+  const cost=TYPES[t.type].cost;
+  if(this.money<cost)return false;
+  this.money-=cost;
+  t.spent+=cost;
+  t.branch=branch;
+  this.effects.push({x:t.x,y:t.y,size:88,max:.65,life:.65,color:TYPES[t.type].color});
+  return true;
 }
 get starRadius(){
   return this.star && this.star.bursts % 4 === 3 ? 126 : 82;
@@ -220,6 +259,7 @@ preview(){
     order[7]=boss;
     if(wave>=[Infinity,15,12,10][this.chapter])order[18]=this.map.bosses[0];
   }
+  if(this.encore&&!this.attacking&&round%2===0)order.splice(4,0,this.map.bosses[(round/2-1)%5]);
   return order;
 }
 next(){
@@ -229,6 +269,7 @@ next(){
   this.power=null;
   this.powerTime=0;
   if(this.star)this.star.cooldown=0;
+  if(this.hero){this.hero.used=false;this.hero.warp=0;}
   this.waveStartHearts=this.lives;
   this.arrivals=0;
   this.wave++;
@@ -258,6 +299,7 @@ damage(e,n,type){
   if(e.hp<=0)return;
   n*=RAIDERS[e.kind]?.hits?.[type]??1;
   if(!n)return;
+  if(type!=null&&this.hero?.id==='bear'&&nearby(this.hero,e))n*=this.attacking?.85:1.15;
   if(!this.attacking){
     if(this.buddies[1]==='panda'&&e.boss)n*=1.2;
     if(this.buddies[1]==='cat'&&!e.boss)n*=1.12;
@@ -265,22 +307,43 @@ damage(e,n,type){
   if(this.enemies.some(a=>a!==e&&a.kind==='baron'&&a.hp>0&&Math.abs(a.d-e.d)<100))n*=.75;
   if(this.boosting('guard'))n*=.6;
 e.hp-=e.kind===this.counter?n*1.6:n;e.flash=.1;if(e.hp<=0){this.money+=e.reward;this.kills++;this.defeated.add(e.kind);this.events.push({type:'pop',kind:e.kind,x:e.x,y:e.y,value:e.reward});this.effects.push({x:e.x,y:e.y,life:.45,max:.45,color:'#ffe0a4',size:30,reward:e.reward});}}
-update(dt){if(['won','lost'].includes(this.state))return;this.time+=dt;this.effects.forEach(e=>e.life-=dt);this.effects=this.effects.filter(e=>e.life>0);if(!this.active)return;
+update(dt){if(['won','lost'].includes(this.state))return;this.time+=dt;if(this.hero)advanceHero(this.hero,dt);this.effects.forEach(e=>e.life-=dt);this.effects=this.effects.filter(e=>e.life>0);if(!this.active)return;
 if(this.star)this.star.cooldown=Math.max(0,this.star.cooldown-dt);
 this.spawn-=dt;if(this.queue.length&&this.spawn<=0){this.spawnEnemy(this.queue.shift());}
 for(const e of this.enemies){if(e.hp<=0)continue;e.slow=Math.max(0,e.slow-dt);e.flash=Math.max(0,e.flash-dt);
 const chilled=this.boosting('snare')&&e.kind!=='ember';
-const pace=chilled?.3:e.slow>0?.45:1;
+let pace=chilled?.3:e.slow>0?.45:1;
+if(this.hero?.id==='bunny'&&nearby(this.hero,e))pace*=this.attacking?1.15:.85;
 if(e.kind==='blob'&&!chilled&&!e.slow)e.hp=Math.min(e.max,e.hp+e.max*.02*dt);
 const frenzy=e.kind==='sour'&&e.hp<e.max/2?1.5:1;
 e.d+=e.speed*frenzy*pace*(this.boosting('rush')?1.5:1)*dt;
 Object.assign(e,this.map.position(e.d));if(e.d>=this.map.total){this.arrivals++;e.hp=0;this.lives-=e.boss?3:1;this.events.push({type:'leak'});}}
 this.enemies=this.enemies.filter(e=>e.hp>0);if(this.lives<=0){this.lives=0;this.state=this.attacking?'won':'lost';this.active=false;return;}
 const reload=(!this.attacking&&this.buddies[0]==='fox'?1.08:1)*(this.boosting('rapid')?1.6:1);
-for(const t of this.towers){t.cooldown-=dt*reload;t.recoil=Math.max(0,t.recoil-dt*4);let def=TYPES[t.type],range=def.range+(t.level-1)*18,targets=this.enemies.filter(e=>Math.hypot(e.x-t.x,e.y-t.y)<range).sort((a,b)=>b.d-a.d);if(t.cooldown<=0&&targets.length){let e=targets[0];t.cooldown=def.rate/(1+(t.level-1)*.18);t.recoil=1;this.shots.push({x:t.x,y:t.y,startX:t.x,startY:t.y,target:e,speed:t.type===1?650:490,damage:def.damage*Math.pow(1.6,t.level-1),type:t.type,color:def.color});this.events.push({type:'shoot',tower:t.type,x:t.x});}}
+for(const t of this.towers){
+  let speed=reload;
+  if(this.encore&&this.attacking)speed*=1.12;
+  if(this.hero?.id==='fox'&&nearby(this.hero,t)){
+    speed*=this.hero.warp>0?(this.attacking?0:2):(this.attacking?.85:1.15);
+  }
+  t.cooldown-=dt*speed;
+  t.recoil=Math.max(0,t.recoil-dt*4);
+  if(!speed||t.cooldown>0)continue;
+  const def=TYPES[t.type],stats=towerStats(t,def);
+  const targets=this.enemies.filter(e=>Math.hypot(e.x-t.x,e.y-t.y)<stats.range).sort((a,b)=>b.d-a.d);
+  if(!targets.length)continue;
+  t.cooldown=stats.interval;
+  t.recoil=1;
+  for(const target of targets.slice(0,stats.count)){
+    this.shots.push({...stats,x:t.x,y:t.y,startX:t.x,startY:t.y,target,speed:t.type===1?650:490,
+      damage:stats.damage*(target.boss?stats.boss:1),type:t.type,color:def.color});
+  }
+  this.events.push({type:'shoot',tower:t.type,x:t.x});
+}
+if(this.hero)this.hero.warp=Math.max(0,this.hero.warp-dt);
 for(const s of this.shots){let e=s.target,dx=e.x-s.x,dy=e.y-s.y,d=Math.hypot(dx,dy);if(d<s.speed*dt+8){s.hit=true;
 if(e.hp>0||TYPES[s.type].splash)this.events.push({type:'impact',tower:s.type,x:e.x});
-if(TYPES[s.type].splash){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<TYPES[s.type].splash)this.damage(a,s.damage,s.type);this.effects.push({x:e.x,y:e.y,life:.3,max:.3,color:'#fbc974',size:65});}else if(e.hp>0){this.damage(e,s.damage,s.type);if(s.type===2){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<65&&a.kind!=='ember')a.slow=2;this.effects.push({x:e.x,y:e.y,life:.4,max:.4,color:'#a4efff',size:55});}}}else{s.x+=dx/d*s.speed*dt;s.y+=dy/d*s.speed*dt;}}
+if(TYPES[s.type].splash){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<(s.splash??65))this.damage(a,s.damage,s.type);this.effects.push({x:e.x,y:e.y,life:.3,max:.3,color:'#fbc974',size:s.splash??65});}else if(e.hp>0){this.damage(e,s.damage,s.type);if(s.type===2){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<(s.chill??65)&&a.kind!=='ember')a.slow=Math.max(a.slow,s.duration??2);this.effects.push({x:e.x,y:e.y,life:.4,max:.4,color:'#a4efff',size:s.chill??55});}}}else{s.x+=dx/d*s.speed*dt;s.y+=dy/d*s.speed*dt;}}
 this.powerTime=this.powerTime<=dt+1e-9?0:this.powerTime-dt;
 this.shots=this.shots.filter(s=>!s.hit);this.enemies=this.enemies.filter(e=>e.hp>0);if(!this.queue.length&&!this.enemies.length){this.active=false;this.shots=[];if(this.attacking){
   this.state=this.wave===this.mode.waves?'lost':'ready';

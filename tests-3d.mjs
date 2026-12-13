@@ -44,3 +44,14 @@ test('Airplane Ace keeps a movable propeller after mesh batching',()=>{
   assert.equal(propeller.parent,body);
   assert.ok(propeller.children.length>=2);
 });
+
+import {HEROES} from './dist/adventure.js';
+import {createHeroModel} from './dist/characters.js';
+test('each playable hero has a solid model and articulated limbs',()=>{
+  for(const hero of HEROES){
+    const model=createHeroModel({...hero,prism:true});
+    verifyModel(model);
+    assert.equal(model.userData.rig.feet.length,2);
+    assert.equal(model.userData.rig.hands.length,2);
+  }
+});

@@ -5,6 +5,12 @@ export function progressKey(mode,team,difficulty,index){
   return `${prefix}.${team}.${difficulty}.${index}`;
 }
 
+export function hasIslandWin(mode,team,difficulty,index,cleared,read){
+  const key=progressKey(mode,team,difficulty.toLowerCase(),index);
+  if(cleared.has(key))return true;
+  try{return read(key)==='1';}catch{return false;}
+}
+
 // Each sticker has two ways to earn it. A playthrough only needs one.
 const tasks=[
   ['dust','Dust Bunny','Build your first defender.','Send your first wave.',

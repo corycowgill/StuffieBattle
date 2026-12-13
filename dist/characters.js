@@ -1,3 +1,4 @@
+import {GEMS} from './adventure.js';
 import {RAIDERS} from './engine.js';
 import { THREE, COLORS as C, group, part, ball, box, cylinder, torus, cone, stroke, rod, button, batch, toon, geometry } from './geometry.js';
 
@@ -255,4 +256,19 @@ export function createTower(type,level=1){
   for(let i=0;i<level;i++){const gem=part(stars,geometry('rankGem',()=>new THREE.OctahedronGeometry(.08)),C.gold,[(i-(level-1)/2)*.19,0,0]);gem.rotation.z=Math.PI/4;}
   batch(stars);
   root.userData={type,level,base,turn,rig,weapon,stars};return root;
+}
+
+export function createHeroModel(hero){
+  const root=group();
+  const rig={bear,bunny,fox}[hero.id](root);
+  // A stitched cape and floating gold halo separate the hero from pad defenders.
+  ball(rig.body,hero.color,0,.82,-.35,.57,.72,.16);
+  const halo=torus(root,'#ffda44',0,2.58,0,.43,.065);
+  halo.rotation.x=Math.PI/2;
+  if(hero.prism)GEMS.forEach((color,i)=>{
+    const angle=i*Math.PI/2;
+    ball(root,color,.43*Math.sin(angle),2.6,.43*Math.cos(angle),.13,.18,.13);
+  });
+  root.userData={rig,kind:hero.id,prism:hero.prism};
+  return root;
 }

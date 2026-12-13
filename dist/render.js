@@ -1,6 +1,7 @@
+import {towerStats} from './adventure.js';
 import { THREE, COLORS as C, group, part, ball, box, torus, geometry, worldPosition } from './geometry.js';
 import { createTown, createBuildPad } from './town.js';
-import { createTower, createEnemy } from './characters.js';
+import { createTower, createEnemy, createHeroModel } from './characters.js';
 import { TYPES, LEVELS } from './engine.js';
 
 const views = new WeakMap();
@@ -40,6 +41,10 @@ export function createRenderer(canvas){
   const table=part(scene,geometry('table',()=>new THREE.CircleGeometry(60,64)),new THREE.MeshToonMaterial({color:'#7a9990'}),[0,-1.35,0],[1,1,1],false);table.rotation.x=-Math.PI/2;table.castShadow=false;
   const pads=map.pads.map(p=>{let mesh=createBuildPad();mesh.position.copy(worldPosition(...p,.16));scene.add(mesh);return mesh;});
   const towers=new Map(),enemies=new Map(),shots=new Map(),effects=new Map(),ghosts=new Map();
+  let heroModel;
+  const aura=new THREE.Mesh(new THREE.RingGeometry(.98,1,80),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+  aura.rotation.x=-Math.PI/2;
+  scene.add(aura);
   const starRing=new THREE.Mesh(new THREE.RingGeometry(.94,1,64),
     new THREE.MeshBasicMaterial({color:'#ffcb36',side:THREE.DoubleSide}));
   starRing.rotation.x=-Math.PI/2;
@@ -118,11 +123,18 @@ export function createRenderer(canvas){
       previousActors=-1;
     }
     for(let i=0;i<pads.length;i++){pads[i].visible=!game.attacking&&!game.towers.some(t=>t.pad===i);pads[i].scale.setScalar(hover===i&&selected>=0?1.065:1);}
-    for(const [entity,root] of towers)if(!game.towers.includes(entity)||entity.level!==root.userData.level){scene.remove(root);disposeModel(root);towers.delete(entity);}
+    for(const [entity,root] of towers)if(!game.towers.includes(entity)||entity.level!==root.userData.level||entity.branch!==root.userData.branch){scene.remove(root);disposeModel(root);towers.delete(entity);}
     for(const entity of game.towers){
-      if(!towers.has(entity)){const root=createTower(entity.type,entity.level);root.userData.entity=entity;root.position.copy(worldPosition(entity.x,entity.y,.2));scene.add(root);towers.set(entity,root);}
+      if(!towers.has(entity)){const root=createTower(entity.type,entity.level);root.userData.entity=entity;
+        root.userData.branch=entity.branch;
+        if(entity.branch!=null){
+          const trim=torus(root,entity.branch?'#ec78ed':'#58ffff',0,.44,0,1,.085);
+          trim.rotation.x=Math.PI/2;
+        }
+        root.position.copy(worldPosition(entity.x,entity.y,.2));scene.add(root);towers.set(entity,root);}
       const root=towers.get(entity),rig=root.userData.rig,turn=root.userData.turn;
-      const targetEnemy=game.enemies.filter(e=>Math.hypot(e.x-entity.x,e.y-entity.y)<TYPES[entity.type].range+(entity.level-1)*18).sort((a,b)=>b.d-a.d)[0];
+      const reach=towerStats(entity,TYPES[entity.type]).range;
+      const targetEnemy=game.enemies.filter(e=>Math.hypot(e.x-entity.x,e.y-entity.y)<reach).sort((a,b)=>b.d-a.d)[0];
       const angle=targetEnemy?Math.atan2(targetEnemy.x-entity.x,targetEnemy.y-entity.y):.18;
       turn.rotation.y+=Math.atan2(Math.sin(angle-turn.rotation.y),Math.cos(angle-turn.rotation.y))*.18;
       rig.body.position.y=reduced?0:Math.sin(time*2+entity.pad)*.014;
@@ -156,6 +168,22 @@ export function createRenderer(canvas){
       root.children[0].scale.setScalar(Math.max(.01,t*radius));
       for(let i=1;i<root.children.length;i++){const p=root.children[i],a=i*Math.PI/4;p.position.set(Math.cos(a)*t*radius,Math.sin(t*Math.PI)*.5,Math.sin(a)*t*radius);p.scale.setScalar(Math.max(.01,1-t));p.rotation.set(t*4,a,t*6);}
     }
+    const hero=game.hero;
+    aura.visible=!!hero;
+    if(hero){
+      if(!heroModel||heroModel.userData.kind!==hero.id||heroModel.userData.prism!==hero.prism){
+        if(heroModel){scene.remove(heroModel);disposeModel(heroModel);}
+        heroModel=createHeroModel(hero);
+        scene.add(heroModel);
+      }
+      heroModel.visible=true;
+      heroModel.position.copy(worldPosition(hero.x,hero.y,.32));
+      heroModel.rotation.y=hero.moving?Math.atan2(hero.tx-hero.x,hero.ty-hero.y):.12;
+      walk(heroModel,time,hero.moving);
+      aura.position.copy(heroModel.position);
+      aura.scale.setScalar(hero.radius/40);
+      aura.material.color.set(hero.warp>0?'#fff':hero.color);
+    }else if(heroModel)heroModel.visible=false;
     starRing.visible=starIcon.visible=!!game.star;
     if(game.star){
       const {x,y}=map.position(game.star.distance);
@@ -171,7 +199,7 @@ export function createRenderer(canvas){
     if(!selection&&selected>=0&&hover>=0&&!game.towers.some(t=>t.pad===hover)){
       const root=ghost(selected);root.visible=true;root.position.copy(worldPosition(...map.pads[hover],.2));selection={x:map.pads[hover][0],y:map.pads[hover][1],type:selected,level:1};
     }
-    if(selection){range.visible=true;range.position.copy(worldPosition(selection.x,selection.y,.27));range.scale.setScalar((TYPES[selection.type].range+(selection.level-1)*18)/40);ringMaterial.color.set(TYPES[selection.type].color);rangeFill.material.color.copy(ringMaterial.color);}
+    if(selection){range.visible=true;range.position.copy(worldPosition(selection.x,selection.y,.27));range.scale.setScalar(towerStats(selection,TYPES[selection.type]).range/40);ringMaterial.color.set(TYPES[selection.type].color);rangeFill.material.color.copy(ringMaterial.color);}
     if(inspected){marker.position.copy(worldPosition(inspected.x,inspected.y,3.6+(reduced?0:Math.sin(time*3)*.12)));marker.rotation.y=time;}
     const actorCount=towers.size+enemies.size;renderer.shadowMap.needsUpdate=frame===0||actorCount!==previousActors||(advanced&&frame%3===0);previousActors=actorCount;
     renderer.render(scene,camera);
@@ -200,13 +228,4 @@ export function createModelPreviews(container,kinds){
     container.querySelectorAll('.portrait').forEach((slot,i)=>{const r=slot.getBoundingClientRect(),x=r.left-rect.left,y=rect.bottom-r.bottom;models.forEach((model,j)=>model.visible=i===j);renderer.setViewport(x,y,r.width,r.height);renderer.setScissor(x,y,r.width,r.height);renderer.render(scene,camera);});
   }
   new ResizeObserver(paint).observe(container);document.fonts.ready.then(paint);paint();return paint;
-}
-export function createWelcomeModel(container){
-  const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');container.append(canvas);
-  const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NeutralToneMapping;
-  const scene=new THREE.Scene();lights(scene,false);const camera=new THREE.PerspectiveCamera(34,1,.1,40);camera.position.set(5.5,4.5,7.5);camera.lookAt(0,1.15,0);
-  const root=group(scene);const first=createTower(0);first.position.set(-.8,.1,.35);root.add(first);const second=createTower(1);second.position.set(.9,.1,-.5);second.scale.setScalar(.82);root.add(second);
-  const stage=part(scene,geometry('welcomeStage',()=>new THREE.CylinderGeometry(2.2,2,.35,32)),new THREE.MeshToonMaterial({color:'#96ad7a'}),[0,-.15,0]);
-  let last=0;
-  function paint(time){if(!document.querySelector('#overlay').hidden&&time-last>32){const r=container.getBoundingClientRect();if(r.width&&r.height){renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();root.rotation.y=matchMedia('(prefers-reduced-motion:reduce)').matches?0:Math.sin(time*.00023)*.18;renderer.render(scene,camera);}last=time;}requestAnimationFrame(paint);}requestAnimationFrame(paint);
 }

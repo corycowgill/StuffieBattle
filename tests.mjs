@@ -729,3 +729,126 @@ test('co-op can finish each map in both modes with shared buttons on Hard',()=>{
     assert.ok(g.star.bonus<=2*g.star.hits);
   }
 });
+
+import {TYPES} from './dist/engine.js';
+import {towerStats} from './dist/adventure.js';
+
+function adventure(hero,team='defend',encore=false){
+  const g=new Game(team,'medium',LEVELS[0],'campaign',{hero,encore});
+  if(g.attacking)g.recruit('dust');
+  return g;
+}
+test('hero movement is bounded and works between waves in co-op',()=>{
+  const g=adventure('bear','coop');
+  assert.ok(!g.moveHero(NaN,45));
+  assert.ok(g.moveHero(-1,700));
+  g.update(.1);
+  assert.ok(Math.abs(Math.hypot(g.hero.x-300,g.hero.y-330)-42)<.001);
+  g.update(1);
+  assert.deepEqual([g.hero.x,g.hero.y],[60,540]);
+  assert.ok(!g.heroPower());
+});
+test('Bear Hug respects radius, team, health cap and wave recharge',()=>{
+  for(const team of ['attack','defend']){
+    const g=adventure('bear',team);
+    assert.ok(g.next());
+    g.update(.2);
+    const e=g.enemies[0];
+    assert.ok(!g.heroPower());
+    Object.assign(g.hero,{x:e.x,y:e.y});
+    if(g.attacking)assert.ok(!g.heroPower());
+    g.damage(e,10,0);
+    assert.ok(Math.abs(e.max-e.hp-(g.attacking?8.5:11.5))<.001);
+    const before=e.hp;
+    assert.ok(g.heroPower());
+    assert.ok(Math.abs(e.hp-(g.attacking?Math.min(e.max,before+.3*e.max):before-.3*e.max))<.001);
+    assert.ok(!g.heroPower());
+    g.enemies=[];g.queue=[];g.update(.1);
+    if(g.attacking)g.recruit('dust');
+    assert.ok(g.next());
+    assert.equal(g.hero.used,false);
+  }
+});
+test('Big Hop moves units along their route in the correct direction',()=>{
+  for(const team of ['defend','attack']){
+    const g=adventure('bunny',team);
+    g.next();g.update(.2);
+    const e=g.enemies[0];
+    Object.assign(e,g.map.position(200),{d:200});
+    Object.assign(g.hero,{x:e.x,y:e.y});
+    assert.ok(g.heroPower());
+    assert.equal(e.d,g.attacking?320:80);
+    assert.deepEqual({x:e.x,y:e.y},g.map.position(e.d));
+  }
+});
+test('Time Warp accelerates allies and stops opposing defenders',()=>{
+  for(const team of ['defend','attack']){
+    const g=adventure('fox',team);
+    if(!g.attacking)g.build(0,0);
+    const t=g.towers[0];
+    g.moveHero(t.x,t.y);g.update(3);g.next();
+    t.cooldown=1;
+    assert.ok(g.heroPower());
+    g.update(.1);
+    assert.equal(t.cooldown,g.attacking?1:.8);
+    assert.equal(g.hero.warp,3.9);
+  }
+});
+test('all eight evolution paths require level three and charge only once',()=>{
+  for(const [type,def] of TYPES.entries())for(const branch of [0,1]){
+    const g=adventure('bear');
+    g.money=2000;g.build(type,0);
+    const t=g.towers[0];
+    assert.ok(!g.evolve(t,branch));
+    g.upgrade(t);g.upgrade(t);
+    const base=towerStats(t,def);
+    g.money=def.cost-1;
+    assert.ok(!g.evolve(t,branch));
+    g.money++;
+    assert.ok(!g.evolve(t,2));
+    assert.ok(g.evolve(t,branch));
+    assert.equal(g.money,0);
+    assert.notDeepEqual(towerStats(t,def),base);
+    g.money=1000;
+    assert.ok(!g.evolve(t,1-branch));
+    assert.equal(g.money,1000);
+  }
+});
+test('Twin Stitch launches two shots at distinct marching units',()=>{
+  const g=adventure('bear');
+  g.money=1000;g.build(3,0);
+  const t=g.towers[0];
+  g.upgrade(t);g.upgrade(t);g.evolve(t,1);
+  g.next();g.spawnEnemy('dust');g.spawnEnemy('dust');
+  for(const e of g.enemies)e.d=110;
+  g.update(.001);
+  assert.equal(g.shots.length,2);
+  assert.notEqual(g.shots[0].target,g.shots[1].target);
+});
+test('Encore adds bosses on even defense waves and speeds up town reloads on attack',()=>{
+  const g=adventure('fox','defend',true),base=adventure('fox');
+  for(let i=0;i<15;i++){
+    g.wave=base.wave=i;
+    assert.equal(g.preview().length,base.preview().length+i%2);
+    if(i%2)assert.ok(g.map.bosses.includes(g.preview()[4]));
+  }
+  const raid=adventure('bear','attack',true);
+  raid.next();raid.towers[0].cooldown=1;raid.update(.1);
+  assert.ok(Math.abs(raid.towers[0].cooldown-.888)<.001);
+});
+test('Encore reads old saves and isolates each mode, team, difficulty and island',async()=>{
+  const {hasIslandWin}=await import('./dist/stickers.js');
+  const saved=new Set(['stuffy.win.defend.easy.0','stuffy.quick.win.attack.hard.3']);
+  const cleared=new Set();
+  const unlocked=(...args)=>hasIslandWin(...args,cleared,k=>saved.has(k)?'1':null);
+  assert.ok(unlocked('campaign','defend','Easy',0));
+  assert.ok(unlocked('quick','attack','Hard',3));
+  assert.ok(!unlocked('quick','defend','Easy',0));
+  assert.ok(!unlocked('campaign','coop','Easy',0));
+  assert.ok(!unlocked('campaign','defend','Medium',0));
+  assert.ok(!unlocked('campaign','defend','Easy',1));
+  const blocked=()=>{throw Error('storage unavailable');};
+  assert.ok(!hasIslandWin('quick','coop','Easy',2,cleared,blocked));
+  cleared.add('stuffy.quick.win.coop.easy.2');
+  assert.ok(hasIslandWin('quick','coop','Easy',2,cleared,blocked));
+});

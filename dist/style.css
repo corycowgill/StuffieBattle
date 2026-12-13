@@ -174,3 +174,51 @@ footer{min-height:0;padding:14px 8px 9px}.objective strong{color:#f0e1b9}.object
   #duo:not([hidden]){flex-wrap:wrap;gap:6px}
   #duo strong,#starScore{width:100%;text-align:center;font-size:12px}
 }
+/* Adventure map and team selection */
+#islands{position:relative;min-height:510px;overflow:hidden;background:radial-gradient(ellipse at top,#80d7cc,#318f95 72%,#276e7d)}
+#islands>svg{position:absolute;inset:0;width:100%;height:100%}
+.isle{position:absolute;display:grid;justify-items:center;transform:translate(-50%,-50%);width:49%;background:transparent;padding:0;color:#244b40}
+.isle:hover,.isle:active{transform:translate(-50%,-50%) scale(1.045)}
+.isle svg{width:90%;max-height:150px;filter:drop-shadow(0 7px 2px #234e5140)}
+.isle span{background:#fff0cd;border:2px solid #eed796;box-shadow:0 3px 0 #315a5d;border-radius:16px;padding:6px 10px;margin-top:-8px;position:relative;font-size:14px}
+.isle[aria-pressed=true] span{background:#244a42;color:#fff6cf;border-color:#ffdc75}
+.isle[aria-pressed=true] svg{filter:drop-shadow(0 0 12px #fff8bf)}
+.isle.won span:before{content:'★ ';color:#db8727}
+.welcome .welcome-copy{padding:22px 26px}
+.welcome h1{font-size:32px;margin:6px 0}
+.welcome #intro,.welcome #heroInfo{font-size:13px;line-height:1.35;margin:7px 0 12px;color:#375848}
+.welcome .level-picker{margin:8px 0}
+#encoreRow{display:flex;align-items:center;gap:6px;margin-bottom:12px;font-size:13px;cursor:pointer}
+#encore{width:18px;height:18px;accent-color:#305848}
+#heroes{display:flex;gap:6px;margin:6px 0}
+#heroes button{flex:1;padding:4px;border-radius:10px;background:#fff6df;border:2px solid #dcc594;font-size:13px}
+#heroes button[aria-pressed=true]{background:#28584c;color:#fff5db;border-color:#ffce65}
+#heroes canvas{width:50px;height:50px;display:block;margin:auto}
+.welcome #goal{margin:5px 0}
+#battleTools{min-width:0}
+#heroBar:not([hidden]){display:flex;align-items:center;gap:8px;padding:5px 8px;margin-top:6px;border-radius:10px;background:#30594f}
+#heroBar button{background:#ffe1a2;color:#214640;padding:8px 12px;border-radius:8px;font-size:13px;flex:none}
+#heroBar #ultimate{background:#a1edda}
+#heroBar button[aria-pressed=true]{background:#ff9469}
+#heroTip{font-size:12px;color:#fff3cc}
+#inspector{overflow:auto;max-height:90%;z-index:5}
+#inspector .action.evolve{padding:6px 3px;font-size:14px}
+#inspector .evolve small{display:block;font-size:11px;color:#f7e7b8}
+#inspector .action.evolve+.evolve{background:#67426b}
+@media(max-width:850px){
+  #heroTip{display:none}
+  #heroBar:not([hidden]){justify-content:center}
+  #islands{min-height:330px}
+  .isle svg{max-height:95px}
+  .isle span{font-size:11px;padding:4px}
+  .welcome .welcome-copy{padding:14px}
+  #heroes button{font-size:11px}
+}
+@media(max-width:700px){
+  #islands{min-height:255px}
+  .isle svg{max-height:70px}
+  #inspector{max-height:70dvh}
+  #heroBar button{padding:10px 6px}
+}
+#treasure{position:absolute;right:4%;bottom:4%;min-width:44px;min-height:44px;background:transparent;color:#fff0b6;font-size:24px;text-shadow:0 0 10px white}
+#treasure[aria-pressed=true]{font-size:13px;background:#214640;border-radius:18px;padding:6px 10px;color:#fff4c9}

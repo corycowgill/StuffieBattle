@@ -1,6 +1,8 @@
+import {GEMS} from './adventure.js';
+import {towerStats} from './adventure.js';
 import {LEVELS,TYPES,PICKS,RAIDERS} from './engine.js';
 
-const colors={owl:'#b2a0ef',fox:'#ffa252',cat:'#fc95ba',panda:'#fff6dc',honey:'#ffba4d',dust:'#bc94dc',sock:'#f2cb77',shell:'#63c9bc',ember:'#f48b57',brute:'#bd7959'};
+const colors={bear:'#ff956d',bunny:'#91e89b',owl:'#b2a0ef',fox:'#ffa252',cat:'#fc95ba',panda:'#fff6dc',honey:'#ffba4d',dust:'#bc94dc',sock:'#f2cb77',shell:'#63c9bc',ember:'#f48b57',brute:'#bd7959'};
 const ink='#304c43';
 function disc(c,x,y,r,fill,stroke=ink,width=3){
   c.beginPath();
@@ -42,7 +44,7 @@ function pal(c,x,y,r,color,kind){
       c.beginPath();c.moveTo(side*6,-23);c.lineTo(side*28,-40);
       c.lineTo(side*27,-9);c.closePath();c.fill();c.stroke();
     }else if(kind==='panda')disc(c,side*23,-21,12,ink);
-    else if(kind==='dust'||kind===1){
+    else if(kind==='dust'||kind==='bunny'||kind===1){
       c.save();
       c.translate(16*side,-26);
       c.rotate(.3*side);
@@ -177,15 +179,25 @@ export function meadow(canvas,map=LEVELS[0]){
       c.fillStyle=color;c.fillText('★',x,y-52);
     }
     const focus=inspected||(!game.attacking&&selected>=0&&hover>=0?{type:selected,pad:hover,level:1}:null);
-    if(focus)disc(c,...map.pads[focus.pad],TYPES[focus.type].range+18*(focus.level-1),'#ffffed33','#fff6cf');
+    if(focus)disc(c,...map.pads[focus.pad],towerStats(focus,TYPES[focus.type]).range,'#ffffed33','#fff6cf');
     c.font='bold 32px sans-serif';
     if(!game.attacking)map.pads.forEach(([x,y],i)=>{
       disc(c,x,y,34,i===hover?'#fff7d7':'#ead399','#886e4a');
       c.fillStyle=ink;c.fillText('+',x,y);
     });
     for(const t of game.towers){
+      if(t.branch!=null)disc(c,t.x,t.y,40,t.branch?'#ec78ed':'#58ffff');
       pal(c,t.x,t.y,33,TYPES[t.type].color,t.type);
       c.fillStyle='#fff5c0';c.fillText('•'.repeat(t.level),t.x,t.y+35);
+    }
+    if(game.hero){
+      const h=game.hero;
+      disc(c,h.x,h.y,h.radius,h.color+'22',h.warp>0?'#fff':h.color,5);
+      if(h.moving)disc(c,h.tx,h.ty,10,'#ffda44');
+      pal(c,h.x,h.y,32,h.color,h.id);
+      if(h.prism)GEMS.forEach((color,i)=>disc(c,h.x+(i-1.5)*18,h.y-43+Math.abs(i-1.5)*5,7,color));
+      disc(c,h.x,h.y-52,13,'#ffda44');
+      c.fillStyle=ink;c.font='bold 18px sans-serif';c.fillText('★',h.x,h.y-52);
     }
     for(const e of game.enemies){
       const r=e.boss?31:18;

@@ -33,7 +33,9 @@ Open the book from the start screen, your battlefield badge or the results scree
 
 ## Levels
 
-Pick any level on the start screen. The route preview shows the road, build pads and Town Hall. A check mark records wins for the selected team and difficulty on this browser. After a victory, Next Level keeps your team and difficulty and starts a fresh game with 20 town hearts.
+Tap any island on the adventure map. A small sparkle in the water hides a cosmetic set of prism gems. Tap it again to remove them. The route preview shows the road, build pads and Town Hall. A check mark records wins for the selected team and difficulty on this browser. After a victory, Next Level keeps your team and difficulty and starts a fresh game with the same hero and the full heart total for that mode.
+
+Winning opens **Encore** on that island for the current mode, team and difficulty. Existing wins count. In defense and co-op, an extra boss joins every even wave. In attack, town defenders reload 12% faster.
 
 | Level | Route | Featured enemy | First double boss wave on defense |
 | --- | --- | --- | --- |
@@ -69,6 +71,23 @@ npm run dev
 Open http://127.0.0.1:8026. Three.js is vendored inside `dist/vendor`, so the game has no runtime CDN requirement or build step. The browser must support WebGL 2 and hardware acceleration.
 
 ## Play
+
+Pick a hero before battle. Tap **Move** or press **M**, then tap anywhere on the field. The ring shows where the hero helps. Use **F** or the hero power button once each wave. The power stays available if there is no eligible target.
+
+| Hero | Defending or co-op | Attacking |
+| --- | --- | --- |
+| Poppy Bear | Increases incoming tower damage to nearby foes. Bear Hug damages them. | Reduces damage to nearby friends. Bear Hug heals them. |
+| Clover Bunny | Slows foes. Big Hop sends them back. | Speeds up friends. Big Hop carries them forward. |
+| Fizz Fox | Speeds up defenders. Time Warp doubles their reload speed for four seconds. | Slows defenders. Time Warp stops them for four seconds. |
+
+Tap any level 3 defender to evolve it for its original build cost. The choice lasts until you sell the defender or finish the level.
+
+| Defender | First evolution | Second evolution |
+| --- | --- | --- |
+| Button Blaster | Confetti expands the splash | Meteor adds 50% damage |
+| Bunny Ranger | Eagle Eye adds 100 range | Boss Hunter doubles boss damage |
+| Frost Flipper | Snowstorm spreads chill farther | Permafrost chills for five seconds |
+| Stitch Engineer | Turbo fires 50% faster | Twin Stitch targets two foes |
 
 Choose a defender, click an empty + pad, and start a wave. Click a built tower to upgrade or sell it. Keep at least one heart through the final wave. Campaign bosses appear on waves 5, 7, 10, 12 and 15.
 
