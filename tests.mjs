@@ -584,3 +584,70 @@ test('defense buddies improve reload and specialize damage without bypassing imm
     assert.equal(dust.hp,dust.max-(id==='cat'?11.2:10));
   }
 });
+
+test('Quick Play has map-specific bosses, earlier buddies and a five-wave limit',()=>{
+  for(const map of LEVELS){
+    const g=new Game('defend','medium',map,'quick');
+    assert.equal(g.lives,10);
+    assert.equal(g.mode.waves,5);
+    for(let round=1;round<=5;round++){
+      const preview=g.preview();
+      if(round===3)assert.equal(preview[7],map.bosses[0]);
+      if(round===5)assert.equal(preview[7],map.bosses[4]);
+      assert.equal(g.chooseBuddy('panda'),round>=4);
+      g.next();
+      g.queue=[];
+      g.update(.04);
+    }
+    assert.equal(g.state,'won');
+    assert.equal(g.next(),false);
+    const attack=new Game('attack','medium',map,'quick');
+    for(let i=0;i<5;i++){
+      assert.equal(attack.money,100+i*25);
+      attack.recruit('dust');
+      assert.equal(attack.preview().includes('brute'),i===4);
+      playWave(attack);
+    }
+    assert.equal(attack.state,'lost');
+    assert.equal(attack.next(),false);
+  }
+});
+
+test('Quick Play is winnable with earned buttons on every map, team and difficulty',()=>{
+  for(const side of ['attack','defend'])for(const mode of ['easy','medium','hard'])for(const map of LEVELS){
+    const g=new Game(side,mode,map,'quick');
+    if(!g.attacking){
+      g.build(0,0);
+      g.build(1,1);
+      g.build(0,3);
+    }
+    for(let round=1;round<=5&&g.state==='ready';round++){
+      if(round===2)g.chooseBuddy('fox');
+      if(round===4)g.chooseBuddy('cat');
+      if(g.attacking){
+        while(g.recruit(PICKS[g.queue.length%4])){}
+      }else{
+        for(const tower of g.towers)g.upgrade(tower);
+        for(const [type,pad] of [[2,5],[3,6],[0,7],[1,8],[2,9],[3,4],[0,2]])g.build(type,pad);
+      }
+      assert.ok(g.next());
+      for(let i=0;i<5000&&g.active;i++){
+        g.update(.04);
+        if(!g.power&&g.enemies.some(e=>e.d>240))g.activate(0);
+      }
+    }
+    assert.equal(g.state,'won',[side,mode,map.name].join(' '));
+  }
+});
+
+test('Quick Play shares stickers but tracks wins separately from Campaign',async()=>{
+  const {progressKey}=await import('./dist/stickers.js');
+  const key=progressKey('quick','attack','medium',2);
+  assert.notEqual(key,progressKey('campaign','attack','medium',2));
+  const book=stickerBook({getItem:k=>k===key?'1':null});
+  assert.deepEqual([...book.owned],['ace']);
+  const g=new Game('attack','medium',LEVELS[2],'quick');
+  assert.deepEqual(book.collect(g),[]);
+  g.lives-=2;
+  assert.equal(book.collect(g)[0].id,'spree');
+});

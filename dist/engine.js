@@ -76,8 +76,17 @@ export const BUDDIES=[
   ]}
 ];
 
+export const MODES={
+  campaign:{name:'Campaign',waves:15,hearts:20,secondBuddy:5},
+  quick:{name:'Quick Play',waves:5,hearts:10,secondBuddy:3}
+};
+
 export class Game{
-constructor(team='defend', difficulty='medium',map=LEVELS[0]){
+constructor(team='defend', difficulty='medium',map=LEVELS[0],mode='campaign'){
+this.modeId=mode;
+this.mode=MODES[mode];
+this.quick=mode==='quick';
+this.buddyGroups=[BUDDIES[0],{...BUDDIES[1],wave:this.mode.secondBuddy}];
 this.map=map;
 this.chapter=LEVELS.indexOf(map);
 this.attacking=team==='attack';
@@ -87,7 +96,7 @@ this.power=null;
 this.powerTime=0;
 this.difficulty=difficulty;
 this.scale=difficultyScale[difficulty];
-this.money=350;this.lives=20;this.wave=0;this.enemies=[];this.towers=[];this.shots=[];this.effects=[];this.queue=[];this.active=false;this.state='ready';this.kills=0;this.time=0;this.spawn=0;this.events=[];
+this.money=350;this.lives=this.mode.hearts;this.wave=0;this.enemies=[];this.towers=[];this.shots=[];this.effects=[];this.queue=[];this.active=false;this.state='ready';this.kills=0;this.time=0;this.spawn=0;this.events=[];
 this.lastOrder=[];
 this.defeated=new Set();
 this.usedPowers=new Set();
@@ -96,7 +105,7 @@ if(this.attacking)this.prepareRaid();
 }
 chooseBuddy(id){
   const slot=BUDDIES.findIndex(group=>group.choices.some(c=>c.id===id));
-  if(slot<0||this.state!=='ready'||this.wave<BUDDIES[slot].wave)return false;
+  if(slot<0||this.state!=='ready'||this.wave<this.buddyGroups[slot].wave)return false;
   this.buddies[slot]=id;
   const base=this.attacking?powers.attack:powers.defend;
   this.powers.forEach((power,i)=>{
@@ -131,7 +140,7 @@ prepareRaid(){
   this.counter=this.difficulty==='hard'
     ? roster.find(kind=>this.lastOrder.filter(k=>k===kind).length>this.lastOrder.length/2) ?? null
     : null;
-  this.budget=this.money=100+this.wave*10;
+  this.budget=this.money=100+this.wave*(this.quick?25:10);
   const guards=[[1,1],[0,5],[3,6],[2,3],[1,8],[0,0],[3,7],[2,9],[1,4],[0,2]];
   const [type,pad]=guards[this.wave%guards.length];
   if(this.wave<guards.length)this.place(type,pad);
@@ -163,8 +172,9 @@ get bonusSlot(){
   return this.attacking&&(this.wave+1)%5===0?Math.min(7,this.queue.length):-1;
 }
 preview(){
-  const wave=this.wave+1;
-  const order=this.attacking?[...this.queue]:Array.from({length:7+wave*2},(_,i)=>{
+  const round=this.wave+1;
+  const wave=this.quick?round*2-1:round;
+  const order=this.attacking?[...this.queue]:Array.from({length:7+(this.quick?round:wave)*2},(_,i)=>{
     if(this.map.signature&&wave>=2&&i%6===0)return this.map.signature;
     if(wave>=5&&i%9===5)return 'mint';
     if(wave>=3&&i%8===1)return 'spree';
@@ -173,7 +183,9 @@ preview(){
     return wave>=3&&i%4===2?'sock':'dust';
   });
   if(this.bonusSlot>=0)order.splice(this.bonusSlot,0,'brute');
-  const boss=this.map.bosses[bossWaves.indexOf(wave)];
+  const boss=this.quick
+    ? ({3:this.map.bosses[0],5:this.map.bosses[4]})[round]
+    : this.map.bosses[bossWaves.indexOf(wave)];
   if(!this.attacking&&boss){
     order[7]=boss;
     if(wave>=[Infinity,15,12,10][this.chapter])order[18]=this.map.bosses[0];
@@ -198,7 +210,9 @@ spawnEnemy(kind){
   const unit=RAIDERS[kind];
   if(unit.boss)this.events.push({type:'boss',kind,x:this.map.path[0][0]});
   const factor=this.attacking?1.32/Math.sqrt(this.scale):this.scale;
-  let hp=unit.hp*factor*Math.pow(this.attacking?1.42-.12*this.scale:1.155+.015*this.chapter,this.wave-1);
+  const growth=this.attacking?1.42-.12*this.scale:1.155+.015*this.chapter;
+  const multiplier=this.quick?(this.attacking?1.5:growth**3.05):growth;
+  let hp=unit.hp*factor*Math.pow(multiplier,this.wave-1);
   let speed=unit.speed*Math.sqrt(factor);
   if(this.attacking){
     if(this.buddies[0]==='fox')speed*=1.06;
@@ -236,9 +250,9 @@ if(e.hp>0||TYPES[s.type].splash)this.events.push({type:'impact',tower:s.type,x:e
 if(TYPES[s.type].splash){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<TYPES[s.type].splash)this.damage(a,s.damage,s.type);this.effects.push({x:e.x,y:e.y,life:.3,max:.3,color:'#fbc974',size:65});}else if(e.hp>0){this.damage(e,s.damage,s.type);if(s.type===2){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<65&&a.kind!=='ember')a.slow=2;this.effects.push({x:e.x,y:e.y,life:.4,max:.4,color:'#a4efff',size:55});}}}else{s.x+=dx/d*s.speed*dt;s.y+=dy/d*s.speed*dt;}}
 this.powerTime=this.powerTime<=dt+1e-9?0:this.powerTime-dt;
 this.shots=this.shots.filter(s=>!s.hit);this.enemies=this.enemies.filter(e=>e.hp>0);if(!this.queue.length&&!this.enemies.length){this.active=false;this.shots=[];if(this.attacking){
-  this.state=this.wave===15?'lost':'ready';
+  this.state=this.wave===this.mode.waves?'lost':'ready';
   if(this.state==='ready'){this.prepareRaid();this.events.push({type:'raidEnd',arrivals:this.arrivals});}
   return;
 }
-let bonus=55+this.wave*7;this.money+=bonus;this.events.push({type:'clear',value:bonus});this.state=this.wave===15?'won':'ready';}}
+let bonus=55+this.wave*7;this.money+=bonus;this.events.push({type:'clear',value:bonus});this.state=this.wave===this.mode.waves?'won':'ready';}}
 }

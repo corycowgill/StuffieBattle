@@ -158,3 +158,8 @@ footer{min-height:0;padding:14px 8px 9px}.objective strong{color:#f0e1b9}.object
 }
 #teamPhoto{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:bold}
 #teamPhoto canvas{width:48px;height:48px;flex:none}
+.modes{display:flex;gap:10px}
+.modes button{flex:1;border-radius:12px;padding:9px 4px;background:#fff7e3;color:#214640;border:2px dashed #ba9a62}
+.modes small{display:block;font:600 12px 'DM Sans',sans-serif;margin-top:3px}
+.modes button[aria-pressed=true]{background:#236052;color:#fff7dc;border:2px solid #163e37;box-shadow:0 3px 0 #ba9a62}
+.modes button[aria-pressed=true] small{color:#ffe199}

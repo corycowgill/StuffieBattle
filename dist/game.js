@@ -1,7 +1,7 @@
-import {stickers,stickerBook} from './stickers.js';
+import {stickers,stickerBook,progressKey} from './stickers.js';
 import {createEffects,shots} from './effects.js';
 import {soundtrack} from './music.js';
-import {Game,BUDDIES,PICKS,SPECIALS,RAIDERS,TYPES,LEVELS} from './engine.js';import {createRenderer,worldPoint,createModelPreviews,createWelcomeModel} from './render.js';
+import {Game,MODES,PICKS,SPECIALS,RAIDERS,TYPES,LEVELS} from './engine.js';import {createRenderer,worldPoint,createModelPreviews,createWelcomeModel} from './render.js';
 const $=s=>document.querySelector(s),canvas=$('#game');let draw;
 import {meadow,portraits,candyIcon} from './meadow.js';
 let game=new Game();
@@ -55,7 +55,7 @@ function battleSound(ev){
       toast(`Wave stitched up! +${ev.value} bonus buttons`);
       break;
   }
-  if((ev.type==='raidEnd'||ev.type==='clear')&&BUDDIES.some(group=>group.wave===game.wave)){
+  if((ev.type==='raidEnd'||ev.type==='clear')&&game.buddyGroups.some(group=>group.wave===game.wave)){
     openBuddies();
   }
 }
@@ -164,17 +164,17 @@ function refreshPowers(){
 }
 function buddyStatus(){
   const button=$('#buddies');
-  button.hidden=game.state!=='ready'||game.wave<BUDDIES[0].wave;
+  button.hidden=game.state!=='ready'||game.wave<game.buddyGroups[0].wave;
   button.disabled=paused;
   if(button.hidden)return;
   const key=game.wave+':'+game.buddies.join('/');
   if(button.dataset.key===key)return;
   button.dataset.key=key;
   button.replaceChildren('Buddies');
-  button.title=BUDDIES.flatMap(group=>group.choices).filter(c=>game.buddies.includes(c.id))
+  button.title=game.buddyGroups.flatMap(group=>group.choices).filter(c=>game.buddies.includes(c.id))
     .map(c=>c.name+' · '+(game.attacking?c.attack:c.defend)).join(' / ')||'Pick a buddy';
   for(const id of game.buddies)if(id)button.append(candyIcon(id));
-  if(BUDDIES.some((group,i)=>game.wave>=group.wave&&!game.buddies[i]))button.append(' +');
+  if(game.buddyGroups.some((group,i)=>game.wave>=group.wave&&!game.buddies[i]))button.append(' +');
 }
 function openBuddies(){
   if(game.state!=='ready'||paused||buddyBook.open)return;
@@ -184,7 +184,7 @@ function openBuddies(){
   $('#buddyHint').textContent=game.attacking
     ? 'Pick a friend to help your whole crew.'
     : 'Wave '+(game.wave+1)+' · '+(bossCount?bossCount+' boss'+(bossCount>1?'es':'')+' coming!':'Regular attackers only.');
-  BUDDIES.forEach(({wave,label,choices:options},slot)=>{
+  game.buddyGroups.forEach(({wave,label,choices:options},slot)=>{
     const heading=document.createElement('h3');
     if(game.wave<wave){
       heading.textContent='★ Two more friends arrive after wave '+wave;
@@ -211,7 +211,7 @@ function openBuddies(){
     }
     choices.append(heading,row);
   });
-  if(game.wave===1||game.wave===5){
+  if(game.buddyGroups.some(group=>group.wave===game.wave)){
     const summary=document.createElement('p');
     summary.textContent=recap();
     choices.append(summary);
@@ -238,7 +238,7 @@ function powerUI(){
     button.classList.toggle('running',game.boosting(power.id));
   });
 }
-function updateUI(){if(started&&!terminal)collect();syncMusic();powerUI();scoutWave();$('#lives').textContent=game.lives;$('#money').textContent=game.money;$('#wave').textContent=`${game.wave} / 15`;if(game.attacking)return raidUI();$('#next').disabled=game.active||['won','lost'].includes(game.state);$('#next').innerHTML=game.active?'WAVE IN PROGRESS':game.wave===0?'START WAVE <span>➜</span>':'NEXT WAVE <span>➜</span>';$('#waveHint').textContent=game.active?`${game.enemies.length+game.queue.length} uninvited guests left`:game.wave===15?'You did it, stitch by stitch!':`Wave ${game.wave+1}${game.preview().some(k=>RAIDERS[k].boss)?' · Boss incoming!':' · Ready when you are'}`;$('#status').textContent=paused?'Take a breather. Your pals will wait.':game.active?'Hold the line, little heroes!':selected>=0?`${TYPES[selected].name}: click a + pad to build.`:game.wave?recap():'A little preparation goes a long way.';document.querySelectorAll('.card').forEach((el,i)=>{el.classList.toggle('selected',selected===i);el.setAttribute('aria-pressed',selected===i);});$('#hint').textContent=selected>=0?TYPES[selected].role+' · click an empty pad':'Pick a pal. Find a perfect spot.';}
+function updateUI(){if(started&&!terminal)collect();syncMusic();powerUI();scoutWave();$('#lives').textContent=game.lives;$('#money').textContent=game.money;$('#wave').textContent=`${game.wave} / ${game.mode.waves}`;if(game.attacking)return raidUI();$('#next').disabled=game.active||['won','lost'].includes(game.state);$('#next').innerHTML=game.active?'WAVE IN PROGRESS':game.wave===0?'START WAVE <span>➜</span>':'NEXT WAVE <span>➜</span>';$('#waveHint').textContent=game.active?`${game.enemies.length+game.queue.length} uninvited guests left`:game.wave===game.mode.waves?'You did it, stitch by stitch!':`Wave ${game.wave+1}${game.preview().some(k=>RAIDERS[k].boss)?' · Boss incoming!':' · Ready when you are'}`;$('#status').textContent=paused?'Take a breather. Your pals will wait.':game.active?'Hold the line, little heroes!':selected>=0?`${TYPES[selected].name}: click a + pad to build.`:game.wave?recap():'A little preparation goes a long way.';document.querySelectorAll('.card').forEach((el,i)=>{el.classList.toggle('selected',selected===i);el.setAttribute('aria-pressed',selected===i);});$('#hint').textContent=selected>=0?TYPES[selected].role+' · click an empty pad':'Pick a pal. Find a perfect spot.';}
 function select(i){
   if(paused||!started)return;
   if(game.attacking){
@@ -362,15 +362,13 @@ album.onclose=()=>{if(started&&!terminal&&document.hidden&&!paused)togglePause()
 album.addEventListener('cancel',e=>e.stopPropagation());
 paintBadge();
 
-function progressKey(team,difficulty,index){
-  return `stuffy.win.${team}.${difficulty}.${index}`;
-}
+let modeId='campaign';
 function refreshLevels(){
   const picker=$('#level');
   const index=Math.max(0,picker.selectedIndex);
   picker.replaceChildren(...LEVELS.map((map,i)=>{
     let won=false;
-    try{won=localStorage.getItem(progressKey($('#team').value,$('#difficulty').value.toLowerCase(),i))==='1';}catch{}
+    try{won=localStorage.getItem(progressKey(modeId,$('#team').value,$('#difficulty').value.toLowerCase(),i))==='1';}catch{}
     return new Option(`${i+1}. ${map.name}${won?' ✓':''}`,i);
   }));
   picker.selectedIndex=index;
@@ -378,7 +376,10 @@ function refreshLevels(){
 }
 function previewLevel(){
   const map=LEVELS[$('#level').selectedIndex];
-  $('#terrain').textContent=map.terrain;
+  const quick=modeId==='quick';
+  const attacking=$('#team').value==='attack';
+  $('#terrain').textContent=!quick?map.terrain:attacking?'Final wave · Free Brute':
+    'Bosses · '+RAIDERS[map.bosses[0]].short+' & '+RAIDERS[map.bosses[4]].short;
   const goal=book.next($('#level').selectedIndex);
   $('#goal').textContent=goal?'★ '+goal.goal($('#team').value==='attack'):'★ All three stickers collected!';
   const c=$('#route').getContext('2d');
@@ -399,13 +400,33 @@ function previewLevel(){
 }
 $('#level').onchange=previewLevel;
 $('#difficulty').onchange=refreshLevels;
-refreshLevels();
-$('#team').onchange=()=>{
+function updateSetup(){
   refreshLevels();
-  $('#intro').textContent=$('#team').value==='attack'?'Choose your attackers in order. Take all 20 town hearts within 15 waves.':'Place defenders and protect the town for 15 waves.';
+  const {waves,hearts}=MODES[modeId];
+  $('#intro').textContent=$('#team').value==='attack'
+    ? `Choose your attackers and take all ${hearts} town hearts in ${waves} waves.`
+    : `Place defenders and protect ${hearts} town hearts for ${waves} waves.`;
+}
+const modeButtons=document.querySelectorAll('[data-mode]');
+for(const button of modeButtons)button.onclick=()=>{
+  modeId=button.dataset.mode;
+  for(const option of modeButtons)option.setAttribute('aria-pressed',String(option===button));
+  updateSetup();
 };
+$('#team').onchange=updateSetup;
+updateSetup();
+try{
+  const saved=JSON.parse(sessionStorage.getItem('stuffy.return'));
+  sessionStorage.removeItem('stuffy.return');
+  if(saved&&LEVELS[saved.index]&&Object.hasOwn(MODES,saved.modeId)){
+    $('#level').selectedIndex=saved.index;
+    $('#team').value=saved.team;
+    $('#difficulty').value=saved.difficulty[0].toUpperCase()+saved.difficulty.slice(1);
+    for(const option of modeButtons)if(option.dataset.mode===saved.modeId)option.click();
+  }
+}catch{ /* The menu also works without session storage. */ }
 function startLevel(index,team,difficulty){
-  game=new Game(team,difficulty,LEVELS[index]);
+  game=new Game(team,difficulty,LEVELS[index],modeId);
   refreshPowers();
   earnedHere=[];
   $('#prize').hidden=true;
@@ -419,7 +440,9 @@ function startLevel(index,team,difficulty){
   terminal=paused=false;
   speed=1;
   $('#speed').textContent='1×';
-  $('.location span').textContent=(`Level ${index+1} · ${team} · ${difficulty}`).toUpperCase();
+  clearTimeout(toastTimer);
+  $('#toast').classList.remove('show');
+  $('.location span').textContent=(`${game.mode.name} ${index+1} · ${team} · ${difficulty}`).toUpperCase();
   $('.location strong').textContent=game.map.name;
   $('.location small').textContent=$('#badge').title;
   $('#overlay').hidden=true;
@@ -431,7 +454,7 @@ function begin(){
   $('#undo').hidden=$('#repeat').hidden=!game.attacking;
   if(game.attacking){
     $('.objective strong').textContent='Reach Town Hall';
-    $('#hint').textContent='Take all 20 hearts in 15 waves.';
+    $('#hint').textContent=`Take all ${game.mode.hearts} hearts in ${game.mode.waves} waves.`;
 
     $('#cards').setAttribute('aria-label','Recruit attackers');
     canvas.setAttribute('aria-label','Battlefield. Queue attackers below and send a wave.');
@@ -447,9 +470,9 @@ function begin(){
 $('#play').onclick=begin;
 function dialog(html){$('#overlay').innerHTML=`<div class="dialog">${html}</div>`;$('#overlay').hidden=false;}
 $('#help').onclick=()=>{if(!started||terminal)return;let wasPaused=paused;paused=true;effects?.stop();syncMusic();dialog(`<h2>Battle guide</h2><p>${game.attacking?
-'Tap cards repeatedly to set marching order. Tap a queued unit to refund it. Repeat restores the last lineup when empty. On Hard, any unit making up more than half your picks takes 60% more damage next wave. Spend your budget before sending each wave. Buttons reset and town defenses grow each round. Take all 20 hearts by wave 15.':
-'Choose a defender and tap a + pad. Tap a defender to upgrade or sell. Earn buttons for each defeat and keep at least one heart through wave 15.'}</p>
-<p>After waves 1 and 5, pick a buddy. Tap Buddies between waves to switch.</p>
+'Tap cards repeatedly to set marching order. Tap a queued unit to refund it. Repeat restores the last lineup when empty. On Hard, any unit making up more than half your picks takes 60% more damage next wave. Spend your budget before sending each wave. Buttons reset and town defenses grow each round. Take all '+game.mode.hearts+' hearts by wave '+game.mode.waves+'.':
+'Choose a defender and tap a + pad. Tap a defender to upgrade or sell. Earn buttons for each defeat and keep at least one heart through wave '+game.mode.waves+'.'}</p>
+<p>After waves 1 and ${game.mode.secondBuddy}, pick a buddy. Tap Buddies between waves to switch.</p>
 <p>Choose one power per wave once enemies appear. ${game.powers.map((p,i)=>(i?'E':'Q')+' · '+p.name+' — '+p.detail+' for '+p.duration+' seconds.').join(' ')}</p>
 <p>Dust is cheap but fragile. Sock runs fast but can be chilled. Shell resists splash but takes extra Ranger damage. Ember ignores chill but takes extra splash damage. Open the candy guide or Bosses + between waves to see special abilities. Bosses take three hearts each. Attackers also get a free Brute every fifth wave.</p>
 <button id="closeHelp">GOT IT</button><button id="restart">NEW GAME</button>`);
@@ -469,19 +492,20 @@ function finish(){
   const won=game.state==='won',index=LEVELS.indexOf(game.map);
   const team=game.attacking?'attack':'defend';
   if(won){
-    try{localStorage.setItem(progressKey(team,game.difficulty,index),'1');}catch{}
+    try{localStorage.setItem(progressKey(game.modeId,team,game.difficulty,index),'1');}catch{}
   }
   sound(won?'victory':'defeat');
   const next=won&&index+1<LEVELS.length;
   dialog(`<div class="big-icon">${won?'🏆':'🧸'}</div>
-    <h2>${game.map.name}</h2><p>${won?'Victory!':'Try again'} · ${recap()}<br>${game.lives} town hearts left</p>
+    <strong>${game.mode.name} · ${game.difficulty}</strong><h2>${game.map.name}</h2><p>${won?'Victory!':'Try again'} · ${recap()}<br>${game.lives} town hearts left</p>
     <div id="teamPhoto"></div>
     <div id="haul"></div><button id="viewBook">STICKER BOOK</button>
-    <button id="advance">${next?'NEXT LEVEL · '+LEVELS[index+1].name:'REPLAY LEVEL'}</button>
+    ${next?`<button id="advance">NEXT LEVEL · ${LEVELS[index+1].name}</button>`:''}
+    <button id="replay">REPLAY LEVEL</button>
     <button id="restart">CHOOSE LEVEL</button>`);
   $('#viewBook').onclick=openBook;
   const photo=$('#teamPhoto');
-  for(const group of BUDDIES){
+  for(const group of game.buddyGroups){
     const buddy=group.choices.find(c=>game.buddies.includes(c.id));
     if(!buddy)continue;
     const icon=candyIcon(buddy.id);
@@ -499,12 +523,17 @@ function finish(){
   if(goal)haul.append('★ '+goal.goal(game.attacking));
   else haul.append('★ All three collected!');
   if(won||earnedHere.length)celebrate(haul);
-  $('#advance').onclick=()=>{
-    startLevel(next?index+1:index,team,game.difficulty);
+  $('#replay').onclick=()=>playAgain(index);
+  if(next)$('#advance').onclick=()=>playAgain(index+1);
+  function playAgain(level){
+    startLevel(level,team,game.difficulty);
     sound('clear');
     updateUI();
   };
-  $('#restart').onclick=()=>location.reload();
+  $('#restart').onclick=()=>{
+    try{sessionStorage.setItem('stuffy.return',JSON.stringify({modeId,team,difficulty:game.difficulty,index}));}catch{}
+    location.reload();
+  };
 }
 function loop(ts){let dt=Math.min((ts-last)/1000,.05);last=ts;if(started&&!paused&&!album.open&&$('#overlay').hidden){for(let i=0;i<speed;i++)game.update(dt);for(const ev of game.events)battleSound(ev);game.events=[];if(frame%8===0){updateUI();if(inspected&&$('#inspector .upgrade'))$('#inspector .upgrade').disabled=inspected.level>=3||game.money<game.upgradeCost(inspected);}if(!terminal&&['won','lost'].includes(game.state))finish();}draw(game,{hover,selected,inspected,paused,started});frame++;requestAnimationFrame(loop);}
 const playButton=document.querySelector('#play');playButton.disabled=false;

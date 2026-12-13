@@ -1,4 +1,9 @@
-import {LEVELS,RAIDERS} from './engine.js';
+import {LEVELS,RAIDERS,MODES} from './engine.js';
+
+export function progressKey(mode,team,difficulty,index){
+  const prefix=mode==='quick'?'stuffy.quick.win':'stuffy.win';
+  return `${prefix}.${team}.${difficulty}.${index}`;
+}
 
 // Each sticker has two ways to earn it. A playthrough only needs one.
 const tasks=[
@@ -13,7 +18,7 @@ const tasks=[
     g=>g.defeated.has('blob'),g=>g.lastOrder.includes('blob')&&g.lastOrder.some(k=>!RAIDERS[k].boss)],
   ['sour','Sour Gum Monster'],
   ['spree','Spree Runner','Stop 3 runners.','Take 2 town hearts.',
-    g=>g.kills>=3,g=>g.lives<=18],
+    g=>g.kills>=3,g=>g.mode.hearts-g.lives>=2],
   ['honey','Honey Bear','Use both powers in one game.','Use both powers in one game.',
     g=>g.usedPowers.size===2,g=>g.usedPowers.size===2],
   ['ace','Airplane Ace'],
@@ -44,7 +49,8 @@ export function stickerBook(storage){
   }
   for(const item of stickers){
     const priorWin=item.victory&&['attack','defend'].some(team=>
-      ['easy','medium','hard'].some(mode=>read(`stuffy.win.${team}.${mode}.${item.chapter}`)==='1'));
+      ['easy','medium','hard'].some(difficulty=>Object.keys(MODES).some(mode=>
+        read(progressKey(mode,team,difficulty,item.chapter))==='1')));
     if(priorWin||read('stuffy.sticker.'+item.id)==='1')owned.add(item.id);
   }
   const saved=read('stuffy.favorite');

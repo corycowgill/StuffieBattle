@@ -2,9 +2,15 @@
 
 A real-time cel-shaded 3D tower defense game. Browsers without WebGL 2 automatically use a 2D meadow with the same rules. In 3D, the town and characters use mesh geometry. Characters have articulated limbs, towers turn and recoil, and the scene uses four-band toon lighting, ink outlines, and cast shadows.
 
+## Pick a game length
+
+**Quick Play** fits a match into five waves with 10 town hearts. Defenders meet the map’s opening boss on wave 3 and its final boss on wave 5. Attackers start with 100 buttons, gain 25 more in each new wave budget and get a free Brute on wave 5. Pick buddies after waves 1 and 3.
+
+**Campaign** is the original 15-wave match with 20 hearts. Both modes support all four maps, both teams and every difficulty. Wins are marked separately for each mode. Stickers belong to one shared collection. Replay a level from its results screen or advance after a win.
+
 ## Choose a side
 
-Select Easy, Medium, or Hard before starting. Defend Town Hall for 15 waves or attack it against computer-controlled defenders. In attack mode, tap cards or press 1–4 to queue units in order. Undo refunds the last pick. Each wave gets a fresh budget. Take all 20 hearts by wave 15 to win.
+Select Easy, Medium, or Hard before starting. Defend Town Hall until the final wave or attack it against computer-controlled defenders. In attack mode, tap cards or press 1–4 to queue units in order. Undo refunds the last pick. Each wave gets a fresh budget. Take all town hearts by the end of the final wave to win.
 
 Defenders can preview each wave and track remaining enemies. Attackers can tap a queued unit to refund it or use Repeat with an empty lineup. On Hard, a unit making up more than half your picks takes 60% extra damage next wave. Free Brutes do not count.
 
@@ -27,7 +33,7 @@ Pick any level on the start screen. The route preview shows the road, build pads
 | Honeycomb Hollow | Long straights | Spree Runner | 12 |
 | Plumdrop Peaks | Switchbacks | Ember | 10 |
 
-Each level has 15 waves. In defense mode, later levels increase enemy health growth and shorten the time between spawns. Attackers face different tower coverage along each route.
+Each Campaign level has 15 waves. In defense mode, later levels increase enemy health growth and shorten the time between spawns. Attackers face different tower coverage along each route.
 
 ## Candy crew
 
@@ -55,7 +61,7 @@ Open http://127.0.0.1:8026. Three.js is vendored inside `dist/vendor`, so the ga
 
 ## Play
 
-Choose a defender, click an empty + pad, and start a wave. Click a built tower to upgrade or sell it. Keep at least one heart through all 15 waves. Bosses appear on waves 5, 7, 10, 12 and 15.
+Choose a defender, click an empty + pad, and start a wave. Click a built tower to upgrade or sell it. Keep at least one heart through the final wave. Campaign bosses appear on waves 5, 7, 10, 12 and 15.
 
 - Button Blaster: teddy with splash-damage cannon.
 - Bunny Ranger: archer with long range.
@@ -120,7 +126,7 @@ The speaker button controls effects independently of the music. Each defender, r
 
 ## Plush buddies
 
-After waves 1 and 5, choose one friend from each pair. Use **Buddies** to switch for free between waves. Choices last until you restart or change levels.
+After waves 1 and 5 in Campaign or 1 and 3 in Quick Play, choose one friend from each pair. Use **Buddies** to switch for free between waves. Choices last until you restart or change levels.
 
 | Available after | Buddy | Attack | Defense |
 | --- | --- | --- | --- |
