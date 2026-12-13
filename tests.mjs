@@ -517,3 +517,70 @@ test('storage errors leave a usable session sticker book',()=>{
   assert.equal(book.collect(g).length,1);
   assert.equal(book.favorite,'dust');
 });
+
+test('buddy slots unlock after waves 1 and 5 and cannot change mid-wave',()=>{
+  const g=new Game();
+  assert.equal(g.chooseBuddy('owl'),false);
+  assert.equal(g.chooseBuddy('dragon'),false);
+  playWave(g);
+  assert.equal(g.chooseBuddy('panda'),false);
+  assert.ok(g.chooseBuddy('owl'));
+  assert.ok(g.chooseBuddy('owl'));
+  assert.deepEqual(g.powers.map(p=>p.duration),[6,5]);
+  assert.deepEqual(new Game().powers.map(p=>p.duration),[4,3]);
+  assert.ok(g.next());
+  assert.equal(g.chooseBuddy('fox'),false);
+  g.update(.25);
+  assert.ok(g.activate(1));
+  assert.equal(g.powerTime,5);
+});
+
+test('attack buddies boost the right units without changing enemy defenders',()=>{
+  const g=new Game('attack');
+  g.wave=5;
+  g.spawnEnemy('dust');
+  g.spawnEnemy('brute');
+  const [dust,boss]=g.enemies;
+  assert.ok(g.chooseBuddy('owl'));
+  assert.ok(g.chooseBuddy('fox'));
+  assert.equal(g.powers[0].duration,3);
+  assert.ok(g.chooseBuddy('panda'));
+  g.spawnEnemy('dust');
+  g.spawnEnemy('brute');
+  assert.equal(g.enemies[2].hp,dust.hp);
+  assert.equal(g.enemies[2].speed,dust.speed*1.06);
+  assert.equal(g.enemies[3].hp,boss.hp*1.15);
+  assert.ok(g.chooseBuddy('cat'));
+  g.spawnEnemy('dust');
+  g.spawnEnemy('brute');
+  assert.equal(g.enemies[4].hp,dust.hp*1.1);
+  assert.equal(g.enemies[5].hp,boss.hp);
+  g.towers[0].cooldown=1;
+  g.recruit('dust');
+  g.next();
+  g.update(.05);
+  assert.equal(g.towers[0].cooldown,.95);
+});
+
+test('defense buddies improve reload and specialize damage without bypassing immunities',()=>{
+  for(const id of ['panda','cat']){
+    const g=new Game();
+    g.wave=5;
+    g.build(0,0);
+    assert.ok(g.chooseBuddy('fox'));
+    assert.ok(g.chooseBuddy(id));
+    g.next();
+    g.towers[0].cooldown=1;
+    g.update(.05);
+    assert.equal(g.towers[0].cooldown,1-.05*1.08);
+    g.spawnEnemy('dust');
+    g.spawnEnemy('ace');
+    const [dust,ace]=g.enemies;
+    g.damage(ace,10,0);
+    assert.equal(ace.hp,ace.max);
+    g.damage(ace,10,3);
+    g.damage(dust,10,3);
+    assert.equal(ace.hp,ace.max-(id==='panda'?12:10));
+    assert.equal(dust.hp,dust.max-(id==='cat'?11.2:10));
+  }
+});

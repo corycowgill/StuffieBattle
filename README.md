@@ -117,3 +117,14 @@ The original Buttonwood Waltz starts when you begin a game. Its music-box melody
 ## Sound effects
 
 The speaker button controls effects independently of the music. Each defender, recruitment card and wave power has a distinct sound. Battlefield cues pan gently from left to right with their map position. A separate limit on overlapping combat sounds leaves space for boss arrivals, powers and results even at 3× speed. All effects are synthesized locally and cached during play.
+
+## Plush buddies
+
+After waves 1 and 5, choose one friend from each pair. Use **Buddies** to switch for free between waves. Choices last until you restart or change levels.
+
+| Available after | Buddy | Attack | Defense |
+| --- | --- | --- | --- |
+| Wave 1 | Tick Tock Owl | Powers last 2 seconds longer | Powers last 2 seconds longer |
+| Wave 1 | Dash Fox | 6% more movement speed | 8% faster reloads |
+| Wave 5 | Pip Panda | 15% more boss health | 20% more damage to bosses |
+| Wave 5 | Sprinkle Cat | 10% more regular attacker health | 12% more damage to regular attackers |

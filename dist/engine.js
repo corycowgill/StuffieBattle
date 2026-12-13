@@ -65,12 +65,24 @@ const powers={
   ]
 };
 
+export const BUDDIES=[
+  {wave:1,label:'Team boost',choices:[
+    {id:'owl',name:'Tick Tock Owl',attack:'Powers last 2 seconds longer.',defend:'Powers last 2 seconds longer.'},
+    {id:'fox',name:'Dash Fox',attack:'Everyone runs 6% faster.',defend:'All defenders reload 8% faster.'}
+  ]},
+  {wave:5,label:'Specialty',choices:[
+    {id:'panda',name:'Pip Panda',attack:'Bosses get 15% more health.',defend:'Deal 20% more damage to bosses.'},
+    {id:'cat',name:'Sprinkle Cat',attack:'Regular attackers get 10% more health.',defend:'Deal 12% more damage to regular attackers.'}
+  ]}
+];
+
 export class Game{
 constructor(team='defend', difficulty='medium',map=LEVELS[0]){
 this.map=map;
 this.chapter=LEVELS.indexOf(map);
 this.attacking=team==='attack';
-this.powers=this.attacking?powers.attack:powers.defend;
+this.buddies=[];
+this.powers=(this.attacking?powers.attack:powers.defend).map(p=>({...p}));
 this.power=null;
 this.powerTime=0;
 this.difficulty=difficulty;
@@ -81,6 +93,16 @@ this.defeated=new Set();
 this.usedPowers=new Set();
 this.counter=null;
 if(this.attacking)this.prepareRaid();
+}
+chooseBuddy(id){
+  const slot=BUDDIES.findIndex(group=>group.choices.some(c=>c.id===id));
+  if(slot<0||this.state!=='ready'||this.wave<BUDDIES[slot].wave)return false;
+  this.buddies[slot]=id;
+  const base=this.attacking?powers.attack:powers.defend;
+  this.powers.forEach((power,i)=>{
+    power.duration=base[i].duration+(this.buddies[0]==='owl'?2:0);
+  });
+  return true;
 }
 canActivate(index){
   const choice=this.powers[index];
@@ -176,8 +198,14 @@ spawnEnemy(kind){
   const unit=RAIDERS[kind];
   if(unit.boss)this.events.push({type:'boss',kind,x:this.map.path[0][0]});
   const factor=this.attacking?1.32/Math.sqrt(this.scale):this.scale;
-  const hp=unit.hp*factor*Math.pow(this.attacking?1.42-.12*this.scale:1.155+.015*this.chapter,this.wave-1);
-  this.enemies.push({...this.map.position(0),kind,boss:!!unit.boss,hp,max:hp,d:0,speed:unit.speed*Math.sqrt(factor),
+  let hp=unit.hp*factor*Math.pow(this.attacking?1.42-.12*this.scale:1.155+.015*this.chapter,this.wave-1);
+  let speed=unit.speed*Math.sqrt(factor);
+  if(this.attacking){
+    if(this.buddies[0]==='fox')speed*=1.06;
+    if(this.buddies[1]==='panda'&&unit.boss)hp*=1.15;
+    if(this.buddies[1]==='cat'&&!unit.boss)hp*=1.1;
+  }
+  this.enemies.push({...this.map.position(0),kind,boss:!!unit.boss,hp,max:hp,d:0,speed,
     reward:this.attacking?0:unit.reward,slow:0,flash:0,seed:this.time});
   this.spawn=this.attacking?.48:Math.max(.35,.95-this.wave*(.025+.002*this.chapter));
 }
@@ -185,6 +213,10 @@ damage(e,n,type){
   if(e.hp<=0)return;
   n*=RAIDERS[e.kind]?.hits?.[type]??1;
   if(!n)return;
+  if(!this.attacking){
+    if(this.buddies[1]==='panda'&&e.boss)n*=1.2;
+    if(this.buddies[1]==='cat'&&!e.boss)n*=1.12;
+  }
   if(this.enemies.some(a=>a!==e&&a.kind==='baron'&&a.hp>0&&Math.abs(a.d-e.d)<100))n*=.75;
   if(this.boosting('guard'))n*=.6;
 e.hp-=e.kind===this.counter?n*1.6:n;e.flash=.1;if(e.hp<=0){this.money+=e.reward;this.kills++;this.defeated.add(e.kind);this.events.push({type:'pop',kind:e.kind,x:e.x,y:e.y,value:e.reward});this.effects.push({x:e.x,y:e.y,life:.45,max:.45,color:'#ffe0a4',size:30,reward:e.reward});}}
@@ -197,7 +229,8 @@ const frenzy=e.kind==='sour'&&e.hp<e.max/2?1.5:1;
 e.d+=e.speed*frenzy*pace*(this.boosting('rush')?1.5:1)*dt;
 Object.assign(e,this.map.position(e.d));if(e.d>=this.map.total){this.arrivals++;e.hp=0;this.lives-=e.boss?3:1;this.events.push({type:'leak'});}}
 this.enemies=this.enemies.filter(e=>e.hp>0);if(this.lives<=0){this.lives=0;this.state=this.attacking?'won':'lost';this.active=false;return;}
-for(const t of this.towers){t.cooldown-=dt*(this.boosting('rapid')?1.6:1);t.recoil=Math.max(0,t.recoil-dt*4);let def=TYPES[t.type],range=def.range+(t.level-1)*18,targets=this.enemies.filter(e=>Math.hypot(e.x-t.x,e.y-t.y)<range).sort((a,b)=>b.d-a.d);if(t.cooldown<=0&&targets.length){let e=targets[0];t.cooldown=def.rate/(1+(t.level-1)*.18);t.recoil=1;this.shots.push({x:t.x,y:t.y,startX:t.x,startY:t.y,target:e,speed:t.type===1?650:490,damage:def.damage*Math.pow(1.6,t.level-1),type:t.type,color:def.color});this.events.push({type:'shoot',tower:t.type,x:t.x});}}
+const reload=(!this.attacking&&this.buddies[0]==='fox'?1.08:1)*(this.boosting('rapid')?1.6:1);
+for(const t of this.towers){t.cooldown-=dt*reload;t.recoil=Math.max(0,t.recoil-dt*4);let def=TYPES[t.type],range=def.range+(t.level-1)*18,targets=this.enemies.filter(e=>Math.hypot(e.x-t.x,e.y-t.y)<range).sort((a,b)=>b.d-a.d);if(t.cooldown<=0&&targets.length){let e=targets[0];t.cooldown=def.rate/(1+(t.level-1)*.18);t.recoil=1;this.shots.push({x:t.x,y:t.y,startX:t.x,startY:t.y,target:e,speed:t.type===1?650:490,damage:def.damage*Math.pow(1.6,t.level-1),type:t.type,color:def.color});this.events.push({type:'shoot',tower:t.type,x:t.x});}}
 for(const s of this.shots){let e=s.target,dx=e.x-s.x,dy=e.y-s.y,d=Math.hypot(dx,dy);if(d<s.speed*dt+8){s.hit=true;
 if(e.hp>0||TYPES[s.type].splash)this.events.push({type:'impact',tower:s.type,x:e.x});
 if(TYPES[s.type].splash){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<TYPES[s.type].splash)this.damage(a,s.damage,s.type);this.effects.push({x:e.x,y:e.y,life:.3,max:.3,color:'#fbc974',size:65});}else if(e.hp>0){this.damage(e,s.damage,s.type);if(s.type===2){for(const a of this.enemies)if(Math.hypot(a.x-e.x,a.y-e.y)<65&&a.kind!=='ember')a.slow=2;this.effects.push({x:e.x,y:e.y,life:.4,max:.4,color:'#a4efff',size:55});}}}else{s.x+=dx/d*s.speed*dt;s.y+=dy/d*s.speed*dt;}}

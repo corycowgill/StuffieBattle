@@ -1,7 +1,7 @@
 import {stickers,stickerBook} from './stickers.js';
 import {createEffects,shots} from './effects.js';
 import {soundtrack} from './music.js';
-import {Game,PICKS,SPECIALS,RAIDERS,TYPES,LEVELS} from './engine.js';import {createRenderer,worldPoint,createModelPreviews,createWelcomeModel} from './render.js';
+import {Game,BUDDIES,PICKS,SPECIALS,RAIDERS,TYPES,LEVELS} from './engine.js';import {createRenderer,worldPoint,createModelPreviews,createWelcomeModel} from './render.js';
 const $=s=>document.querySelector(s),canvas=$('#game');let draw;
 import {meadow,portraits,candyIcon} from './meadow.js';
 let game=new Game();
@@ -54,6 +54,9 @@ function battleSound(ev){
       if(game.state!=='won')sound('clear');
       toast(`Wave stitched up! +${ev.value} bonus buttons`);
       break;
+  }
+  if((ev.type==='raidEnd'||ev.type==='clear')&&BUDDIES.some(group=>group.wave===game.wave)){
+    openBuddies();
   }
 }
 function toast(text){$('#toast').textContent=text;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2600);}
@@ -150,7 +153,77 @@ function showOffers(){
 }
 $('#shop').onclick=()=>{if(!paused&&game.state==='ready')showOffers();};
 $('#done').onclick=()=>market.close();
+const buddyBook=$('#buddyBook');
+function refreshPowers(){
+  game.powers.forEach((power,i)=>{
+    const button=$('#power'+i);
+    button.textContent=(i?'E':'Q')+' · '+power.name+' · '+power.duration+'s';
+    button.title=power.detail+' for '+power.duration+' seconds';
+    button.onclick=()=>usePower(i);
+  });
+}
+function buddyStatus(){
+  const button=$('#buddies');
+  button.hidden=game.state!=='ready'||game.wave<BUDDIES[0].wave;
+  button.disabled=paused;
+  if(button.hidden)return;
+  const key=game.wave+':'+game.buddies.join('/');
+  if(button.dataset.key===key)return;
+  button.dataset.key=key;
+  button.replaceChildren('Buddies');
+  button.title=BUDDIES.flatMap(group=>group.choices).filter(c=>game.buddies.includes(c.id))
+    .map(c=>c.name+' · '+(game.attacking?c.attack:c.defend)).join(' / ')||'Pick a buddy';
+  for(const id of game.buddies)if(id)button.append(candyIcon(id));
+  if(BUDDIES.some((group,i)=>game.wave>=group.wave&&!game.buddies[i]))button.append(' +');
+}
+function openBuddies(){
+  if(game.state!=='ready'||paused||buddyBook.open)return;
+  const choices=$('#buddyChoices');
+  choices.replaceChildren();
+  const bossCount=game.preview().filter(kind=>RAIDERS[kind].boss).length;
+  $('#buddyHint').textContent=game.attacking
+    ? 'Pick a friend to help your whole crew.'
+    : 'Wave '+(game.wave+1)+' · '+(bossCount?bossCount+' boss'+(bossCount>1?'es':'')+' coming!':'Regular attackers only.');
+  BUDDIES.forEach(({wave,label,choices:options},slot)=>{
+    const heading=document.createElement('h3');
+    if(game.wave<wave){
+      heading.textContent='★ Two more friends arrive after wave '+wave;
+      choices.append(heading);
+      return;
+    }
+    heading.textContent=label+' · Pick one';
+    const row=document.createElement('div');
+    row.className='buddyRow';
+    for(const option of options){
+      const card=document.createElement('button');
+      card.setAttribute('aria-pressed',String(game.buddies[slot]===option.id));
+      card.innerHTML=`<strong>${option.name}</strong><span>${game.attacking?option.attack:option.defend}</span>`;
+      card.prepend(candyIcon(option.id));
+      card.onclick=()=>{
+        if(game.buddies[slot]===option.id||!game.chooseBuddy(option.id))return;
+        for(const sibling of row.children)sibling.setAttribute('aria-pressed',String(sibling===card));
+        sound('upgrade');
+        celebrate(card);
+        refreshPowers();
+        buddyStatus();
+      };
+      row.append(card);
+    }
+    choices.append(heading,row);
+  });
+  if(game.wave===1||game.wave===5){
+    const summary=document.createElement('p');
+    summary.textContent=recap();
+    choices.append(summary);
+  }
+  buddyBook.showModal();
+  buddyBook.scrollTop=0;
+}
+$('#buddies').onclick=openBuddies;
+$('#buddyDone').onclick=()=>buddyBook.close();
+
 function powerUI(){
+  buddyStatus();
   $('#shop').hidden=game.state!=='ready';
   $('#shop').disabled=paused;
   $('#shop').textContent=game.attacking?'Bosses +':'Candy guide';
@@ -333,6 +406,7 @@ $('#team').onchange=()=>{
 };
 function startLevel(index,team,difficulty){
   game=new Game(team,difficulty,LEVELS[index]);
+  refreshPowers();
   earnedHere=[];
   $('#prize').hidden=true;
   $('#badge').hidden=false;
@@ -354,12 +428,6 @@ function begin(){
   if(started)return;
   startLevel($('#level').selectedIndex,$('#team').value,$('#difficulty').value.toLowerCase());
   $('#lineup').hidden=false;
-  game.powers.forEach((power,i)=>{
-    const button=$('#power'+i);
-    button.textContent=(i?'E':'Q')+' · '+power.name+' · '+power.duration+'s';
-    button.title=power.detail+' for '+power.duration+' seconds';
-    button.onclick=()=>usePower(i);
-  });
   $('#undo').hidden=$('#repeat').hidden=!game.attacking;
   if(game.attacking){
     $('.objective strong').textContent='Reach Town Hall';
@@ -381,12 +449,13 @@ function dialog(html){$('#overlay').innerHTML=`<div class="dialog">${html}</div>
 $('#help').onclick=()=>{if(!started||terminal)return;let wasPaused=paused;paused=true;effects?.stop();syncMusic();dialog(`<h2>Battle guide</h2><p>${game.attacking?
 'Tap cards repeatedly to set marching order. Tap a queued unit to refund it. Repeat restores the last lineup when empty. On Hard, any unit making up more than half your picks takes 60% more damage next wave. Spend your budget before sending each wave. Buttons reset and town defenses grow each round. Take all 20 hearts by wave 15.':
 'Choose a defender and tap a + pad. Tap a defender to upgrade or sell. Earn buttons for each defeat and keep at least one heart through wave 15.'}</p>
+<p>After waves 1 and 5, pick a buddy. Tap Buddies between waves to switch.</p>
 <p>Choose one power per wave once enemies appear. ${game.powers.map((p,i)=>(i?'E':'Q')+' · '+p.name+' — '+p.detail+' for '+p.duration+' seconds.').join(' ')}</p>
 <p>Dust is cheap but fragile. Sock runs fast but can be chilled. Shell resists splash but takes extra Ranger damage. Ember ignores chill but takes extra splash damage. Open the candy guide or Bosses + between waves to see special abilities. Bosses take three hearts each. Attackers also get a free Brute every fifth wave.</p>
 <button id="closeHelp">GOT IT</button><button id="restart">NEW GAME</button>`);
 $('#restart').onclick=()=>location.reload();
 $('#closeHelp').onclick=()=>{$('#overlay').hidden=true;paused=wasPaused;syncMusic();};};$('.brand').onclick=e=>{e.preventDefault();$('#help').click();};
-document.addEventListener('keydown',e=>{if(!started||market.open||album.open||!$('#overlay').hidden)return;if(e.code==='Space'){e.preventDefault();togglePause();}if(e.key==='Escape'){selected=-1;inspected=null;showInspector();updateUI();}if(/^[1-4]$/.test(e.key))select(+e.key-1);if(e.key.toLowerCase()==='n')next();
+document.addEventListener('keydown',e=>{if(!started||market.open||buddyBook.open||album.open||!$('#overlay').hidden)return;if(e.code==='Space'){e.preventDefault();togglePause();}if(e.key==='Escape'){selected=-1;inspected=null;showInspector();updateUI();}if(/^[1-4]$/.test(e.key))select(+e.key-1);if(e.key.toLowerCase()==='n')next();
 if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
   if(e.code==='KeyQ')usePower(0);
   if(e.code==='KeyE')usePower(1);
@@ -406,10 +475,19 @@ function finish(){
   const next=won&&index+1<LEVELS.length;
   dialog(`<div class="big-icon">${won?'🏆':'🧸'}</div>
     <h2>${game.map.name}</h2><p>${won?'Victory!':'Try again'} · ${recap()}<br>${game.lives} town hearts left</p>
+    <div id="teamPhoto"></div>
     <div id="haul"></div><button id="viewBook">STICKER BOOK</button>
     <button id="advance">${next?'NEXT LEVEL · '+LEVELS[index+1].name:'REPLAY LEVEL'}</button>
     <button id="restart">CHOOSE LEVEL</button>`);
   $('#viewBook').onclick=openBook;
+  const photo=$('#teamPhoto');
+  for(const group of BUDDIES){
+    const buddy=group.choices.find(c=>game.buddies.includes(c.id));
+    if(!buddy)continue;
+    const icon=candyIcon(buddy.id);
+    icon.setAttribute('aria-label',buddy.name);
+    photo.append(icon,buddy.name);
+  }
   const haul=$('#haul');
   for(const item of earnedHere){
     const icon=candyIcon(item.id);

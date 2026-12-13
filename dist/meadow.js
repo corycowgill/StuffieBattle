@@ -1,6 +1,6 @@
 import {LEVELS,TYPES,PICKS,RAIDERS} from './engine.js';
 
-const colors={honey:'#ffba4d',dust:'#bc94dc',sock:'#f2cb77',shell:'#63c9bc',ember:'#f48b57',brute:'#bd7959'};
+const colors={owl:'#b2a0ef',fox:'#ffa252',cat:'#fc95ba',panda:'#fff6dc',honey:'#ffba4d',dust:'#bc94dc',sock:'#f2cb77',shell:'#63c9bc',ember:'#f48b57',brute:'#bd7959'};
 const ink='#304c43';
 function disc(c,x,y,r,fill,stroke=ink,width=3){
   c.beginPath();
@@ -37,7 +37,12 @@ function pal(c,x,y,r,color,kind){
     }
   }
   if(!RAIDERS[kind]?.color||kind==='brute')for(const side of [-1,1]){
-    if(kind==='dust'||kind===1){
+    if(kind==='fox'||kind==='cat'){
+      c.fillStyle=color;
+      c.beginPath();c.moveTo(side*6,-23);c.lineTo(side*28,-40);
+      c.lineTo(side*27,-9);c.closePath();c.fill();c.stroke();
+    }else if(kind==='panda')disc(c,side*23,-21,12,ink);
+    else if(kind==='dust'||kind===1){
       c.save();
       c.translate(16*side,-26);
       c.rotate(.3*side);
@@ -51,6 +56,12 @@ function pal(c,x,y,r,color,kind){
   disc(c,0,0,25,'transparent','#fff4ceaa',1.5);
   c.setLineDash([]);
   for(const side of [-1,1]){
+    if(kind==='owl')disc(c,side*12,-4,12,'#fff4d5','#854580',2);
+    if(kind==='panda')disc(c,side*12,-4,10,'#506174',ink,1);
+    if(kind==='fox')disc(c,side*14,9,10,'#fff4d5','transparent');
+    if(kind==='cat')for(const y of [2,8]){
+      c.beginPath();c.moveTo(side*19,y);c.lineTo(side*36,y+(y-5));c.stroke();
+    }
     disc(c,side*11,-4,5,ink);
     disc(c,side*11-1,-6,1.8,'white','transparent');
     disc(c,side*16,6,4,'#e6776a','transparent');
@@ -60,6 +71,11 @@ function pal(c,x,y,r,color,kind){
   if(kind==='ace'){
     disc(c,0,15,5,'#ff785c');
     c.fillStyle=ink;c.fillRect(-21,13,42,4);
+  }
+  if(kind==='owl'||kind==='cat'){
+    c.fillStyle='#ffdf68';
+    c.font='bold 19px sans-serif';
+    c.textAlign='center';c.textBaseline='middle';c.fillText('★',0,-19);
   }
   if(kind==='sock'){
     c.fillStyle='#df6558';
