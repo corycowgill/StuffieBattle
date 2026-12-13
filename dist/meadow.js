@@ -166,6 +166,16 @@ export function meadow(canvas,map=LEVELS[0]){
   bg.fillText('♥',1137,161);
   function draw(game,{inspected,selected,hover}){
     c.drawImage(field,0,0,1320,620);
+    if(game.star){
+      const {x,y}=map.position(game.star.distance);
+      const color=game.star.cooldown?'#fff7cd':'#ffcb36';
+      disc(c,x,y,game.starRadius,'#ffe5593d','#70552c',7);
+      disc(c,x,y,game.starRadius,'transparent',color,4);
+      c.font='bold 44px sans-serif';
+      c.strokeStyle='#684422';c.lineWidth=6;
+      c.strokeText('★',x,y-52);
+      c.fillStyle=color;c.fillText('★',x,y-52);
+    }
     const focus=inspected||(!game.attacking&&selected>=0&&hover>=0?{type:selected,pad:hover,level:1}:null);
     if(focus)disc(c,...map.pads[focus.pad],TYPES[focus.type].range+18*(focus.level-1),'#ffffed33','#fff6cf');
     c.font='bold 32px sans-serif';

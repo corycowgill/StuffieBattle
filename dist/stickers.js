@@ -48,7 +48,7 @@ export function stickerBook(storage){
     try{storage?.setItem(key,value);}catch{ /* Keep the session collection. */ }
   }
   for(const item of stickers){
-    const priorWin=item.victory&&['attack','defend'].some(team=>
+    const priorWin=item.victory&&['attack','defend','coop'].some(team=>
       ['easy','medium','hard'].some(difficulty=>Object.keys(MODES).some(mode=>
         read(progressKey(mode,team,difficulty,item.chapter))==='1')));
     if(priorWin||read('stuffy.sticker.'+item.id)==='1')owned.add(item.id);

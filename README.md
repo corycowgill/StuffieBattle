@@ -8,6 +8,15 @@ A real-time cel-shaded 3D tower defense game. Browsers without WebGL 2 automatic
 
 **Campaign** is the original 15-wave match with 20 hearts. Both modes support all four maps, both teams and every difficulty. Wins are marked separately for each mode. Stickers belong to one shared collection. Replay a level from its results screen or advance after a win.
 
+## Two players on one device
+
+Choose **2P Co-op** from the Team menu. Both players defend the same town in Campaign or Quick Play. They share buttons and hearts, earn defense stickers and have a separate win record.
+
+- Player 1 builds, upgrades and chooses powers using the regular controls.
+- Player 2 steers the star along the road. Hold **←** toward the entrance or **→** toward Town Hall. Hold **↓** to burst whenever enemies enter the ring. The purple Star Keeper bar also has touch controls.
+- Each burst removes 20% of a regular attacker’s maximum health or 6% of a boss’s before modifiers. It recharges in 1.6 game seconds. Every fourth successful burst reaches farther.
+- The first star hit on each enemy earns two extra buttons. Misses cost nothing.
+
 ## Choose a side
 
 Select Easy, Medium, or Hard before starting. Defend Town Hall until the final wave or attack it against computer-controlled defenders. In attack mode, tap cards or press 1–4 to queue units in order. Undo refunds the last pick. Each wave gets a fresh budget. Take all town hearts by the end of the final wave to win.

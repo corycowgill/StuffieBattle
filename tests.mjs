@@ -651,3 +651,81 @@ test('Quick Play shares stickers but tracks wins separately from Campaign',async
   g.lives-=2;
   assert.equal(book.collect(g)[0].id,'spree');
 });
+
+test('star stays on the road and is exclusive to local co-op',()=>{
+  for(const team of ['attack','defend']){
+    const solo=new Game(team);
+    solo.moveStar(1,1);
+    assert.equal(solo.star,null);
+    assert.equal(solo.burstStar(),false);
+  }
+  for(const map of LEVELS){
+    const g=new Game('coop','medium',map);
+    assert.equal(g.burstStar(),false);
+    g.moveStar(1,10);
+    assert.equal(g.star.distance,map.total);
+    g.moveStar(-1,10);
+    assert.equal(g.star.distance,0);
+    g.next();
+    assert.equal(g.burstStar(),false);
+    assert.equal(g.star.cooldown,0);
+    g.update(.21);
+    assert.ok(g.burstStar());
+    assert.equal(g.money,352);
+    assert.equal(g.burstStar(),false);
+    g.queue=[];
+    for(let i=0;i<41;i++)g.update(.04);
+    g.moveStar(1,.25);
+    assert.ok(g.burstStar());
+    assert.equal(g.star.hits,2);
+    assert.equal(g.star.bonus,2);
+    assert.equal(g.money,352);
+    assert.ok(g.build(0,0));
+    assert.equal(g.money,252);
+  }
+});
+
+test('fourth successful burst reaches farther and only pays once per enemy',()=>{
+  const g=new Game('coop');
+  g.next();
+  g.spawnEnemy('brute');
+  g.moveStar(-1,1);
+  for(let i=0;i<3;i++){
+    assert.ok(g.burstStar());
+    g.star.cooldown=0;
+  }
+  assert.equal(g.enemies[0].hp,g.enemies[0].max*(1-.06*3));
+  assert.equal(g.starRadius,126);
+  g.moveStar(1,1/3);
+  g.spawnEnemy('dust');
+  assert.ok(g.burstStar());
+  assert.equal(g.star.hits,5);
+  assert.equal(g.star.bonus,4);
+  assert.equal(g.starRadius,82);
+  g.star.cooldown=0;
+  assert.equal(g.burstStar(),false);
+});
+
+test('co-op can finish each map in both modes with shared buttons on Hard',()=>{
+  for(const map of LEVELS)for(const mode of ['campaign','quick']){
+    const g=new Game('coop','hard',map,mode);
+    g.build(0,0);
+    g.build(1,1);
+    g.build(0,3);
+    for(let round=1;round<=g.mode.waves;round++){
+      g.chooseBuddy('fox');
+      g.chooseBuddy('cat');
+      for(const tower of g.towers)g.upgrade(tower);
+      for(const [type,pad] of [[2,5],[3,6],[0,7],[1,8],[2,9],[3,4],[0,2]])g.build(type,pad);
+      assert.ok(g.next());
+      for(let i=0;i<5000&&g.active;i++){
+        g.update(.04);
+        g.burstStar();
+        if(!g.power&&g.enemies.some(e=>e.d>240))g.activate(0);
+      }
+    }
+    assert.equal(g.state,'won',map.name+' '+mode);
+    assert.ok(g.star.hits>0);
+    assert.ok(g.star.bonus<=2*g.star.hits);
+  }
+});

@@ -40,6 +40,18 @@ export function createRenderer(canvas){
   const table=part(scene,geometry('table',()=>new THREE.CircleGeometry(60,64)),new THREE.MeshToonMaterial({color:'#7a9990'}),[0,-1.35,0],[1,1,1],false);table.rotation.x=-Math.PI/2;table.castShadow=false;
   const pads=map.pads.map(p=>{let mesh=createBuildPad();mesh.position.copy(worldPosition(...p,.16));scene.add(mesh);return mesh;});
   const towers=new Map(),enemies=new Map(),shots=new Map(),effects=new Map(),ghosts=new Map();
+  const starRing=new THREE.Mesh(new THREE.RingGeometry(.94,1,64),
+    new THREE.MeshBasicMaterial({color:'#ffcb36',side:THREE.DoubleSide}));
+  starRing.rotation.x=-Math.PI/2;
+  const shape=new THREE.Shape();
+  for(let i=0;i<10;i++){
+    const a=Math.PI/2+i*Math.PI/5,r=i%2 ? .26 : .56;
+    if(i)shape.lineTo(r*Math.cos(a),r*Math.sin(a));
+    else shape.moveTo(0,r);
+  }
+  shape.closePath();
+  const starIcon=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.08,bevelThickness:.03,bevelSize:.03,bevelSegments:1}),starRing.material);
+  scene.add(starRing,starIcon);
   const ringMaterial=new THREE.MeshBasicMaterial({color:'#f6da87',transparent:true,opacity:.85,depthWrite:false,side:THREE.DoubleSide});
   const range=group(scene),rangeRing=new THREE.Mesh(new THREE.RingGeometry(.987,1,96),ringMaterial);
   rangeRing.rotation.x=-Math.PI/2;range.add(rangeRing);
@@ -143,6 +155,15 @@ export function createRenderer(canvas){
       if(!effects.has(effect))effects.set(effect,addEffect(effect));const root=effects.get(effect),t=1-effect.life/effect.max,radius=effect.size/40;
       root.children[0].scale.setScalar(Math.max(.01,t*radius));
       for(let i=1;i<root.children.length;i++){const p=root.children[i],a=i*Math.PI/4;p.position.set(Math.cos(a)*t*radius,Math.sin(t*Math.PI)*.5,Math.sin(a)*t*radius);p.scale.setScalar(Math.max(.01,1-t));p.rotation.set(t*4,a,t*6);}
+    }
+    starRing.visible=starIcon.visible=!!game.star;
+    if(game.star){
+      const {x,y}=map.position(game.star.distance);
+      starRing.position.copy(worldPosition(x,y,.31));
+      starRing.scale.setScalar(game.starRadius/40);
+      starRing.material.color.set(game.star.cooldown?'#fff7cd':'#ffcb36');
+      starIcon.position.copy(worldPosition(x,y,2.45));
+      starIcon.quaternion.copy(camera.quaternion);
     }
     for(const root of ghosts.values())root.visible=false;
     range.visible=false;marker.visible=Boolean(inspected);

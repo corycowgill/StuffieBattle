@@ -89,7 +89,9 @@ this.quick=mode==='quick';
 this.buddyGroups=[BUDDIES[0],{...BUDDIES[1],wave:this.mode.secondBuddy}];
 this.map=map;
 this.chapter=LEVELS.indexOf(map);
+this.team=team;
 this.attacking=team==='attack';
+this.star=team==='coop'?{distance:110,cooldown:0,bursts:0,hits:0,bonus:0}:null;
 this.buddies=[];
 this.powers=(this.attacking?powers.attack:powers.defend).map(p=>({...p}));
 this.power=null;
@@ -102,6 +104,34 @@ this.defeated=new Set();
 this.usedPowers=new Set();
 this.counter=null;
 if(this.attacking)this.prepareRaid();
+}
+get starRadius(){
+  return this.star && this.star.bursts % 4 === 3 ? 126 : 82;
+}
+moveStar(direction,dt){
+  if(!this.star||!['ready','playing'].includes(this.state))return;
+  this.star.distance=Math.max(0,Math.min(this.map.total,this.star.distance+direction*dt*330));
+}
+burstStar(){
+  const star=this.star;
+  if(!star||!this.active||star.cooldown>0)return false;
+  const {x,y}=this.map.position(star.distance),size=this.starRadius;
+  const targets=this.enemies.filter(e=>e.hp>0&&Math.hypot(e.x-x,e.y-y)<=size);
+  if(!targets.length)return false;
+  star.cooldown=1.6;
+  star.bursts++;
+  star.hits+=targets.length;
+  for(const e of targets){
+    if(!e.starred){
+      e.starred=true;
+      this.money+=2;
+      star.bonus+=2;
+    }
+    this.damage(e,e.max * (e.boss ? .06 : .20));
+  }
+  this.events.push({type:'star',x});
+  this.effects.push({x,y,size,color:'#ffe456',max:.45,life:.45});
+  return true;
 }
 chooseBuddy(id){
   const slot=BUDDIES.findIndex(group=>group.choices.some(c=>c.id===id));
@@ -198,6 +228,7 @@ next(){
   this.queue=this.preview();
   this.power=null;
   this.powerTime=0;
+  if(this.star)this.star.cooldown=0;
   this.waveStartHearts=this.lives;
   this.arrivals=0;
   this.wave++;
@@ -234,7 +265,9 @@ damage(e,n,type){
   if(this.enemies.some(a=>a!==e&&a.kind==='baron'&&a.hp>0&&Math.abs(a.d-e.d)<100))n*=.75;
   if(this.boosting('guard'))n*=.6;
 e.hp-=e.kind===this.counter?n*1.6:n;e.flash=.1;if(e.hp<=0){this.money+=e.reward;this.kills++;this.defeated.add(e.kind);this.events.push({type:'pop',kind:e.kind,x:e.x,y:e.y,value:e.reward});this.effects.push({x:e.x,y:e.y,life:.45,max:.45,color:'#ffe0a4',size:30,reward:e.reward});}}
-update(dt){if(['won','lost'].includes(this.state))return;this.time+=dt;this.effects.forEach(e=>e.life-=dt);this.effects=this.effects.filter(e=>e.life>0);if(!this.active)return;this.spawn-=dt;if(this.queue.length&&this.spawn<=0){this.spawnEnemy(this.queue.shift());}
+update(dt){if(['won','lost'].includes(this.state))return;this.time+=dt;this.effects.forEach(e=>e.life-=dt);this.effects=this.effects.filter(e=>e.life>0);if(!this.active)return;
+if(this.star)this.star.cooldown=Math.max(0,this.star.cooldown-dt);
+this.spawn-=dt;if(this.queue.length&&this.spawn<=0){this.spawnEnemy(this.queue.shift());}
 for(const e of this.enemies){if(e.hp<=0)continue;e.slow=Math.max(0,e.slow-dt);e.flash=Math.max(0,e.flash-dt);
 const chilled=this.boosting('snare')&&e.kind!=='ember';
 const pace=chilled?.3:e.slow>0?.45:1;

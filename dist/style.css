@@ -163,3 +163,14 @@ footer{min-height:0;padding:14px 8px 9px}.objective strong{color:#f0e1b9}.object
 .modes small{display:block;font:600 12px 'DM Sans',sans-serif;margin-top:3px}
 .modes button[aria-pressed=true]{background:#236052;color:#fff7dc;border:2px solid #163e37;box-shadow:0 3px 0 #ba9a62}
 .modes button[aria-pressed=true] small{color:#ffe199}
+#app:has(#duo:not([hidden])){grid-template-rows:80px minmax(280px,1fr) auto auto 150px 22px}
+#duo:not([hidden]){display:flex;align-items:center;justify-content:center;gap:9px;padding:6px 10px;background:#463a62;border-radius:12px;color:#fff3cf;font-size:13px}
+#duo button{touch-action:none;user-select:none;background:#ffdd87;min-width:56px;height:40px;border-radius:12px;color:#463a62;font-size:18px;box-shadow:0 3px 0 #98603d}
+#duo button:active{background:#fff9d8}
+#duo #burst{min-width:120px;font-size:15px}
+#duo #burst.big{background:#a6ffe4}
+#starScore{width:240px}
+@media(max-width:700px){
+  #duo:not([hidden]){flex-wrap:wrap;gap:6px}
+  #duo strong,#starScore{width:100%;text-align:center;font-size:12px}
+}

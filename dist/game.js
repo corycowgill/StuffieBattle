@@ -41,6 +41,7 @@ function sound(name,x,pitch){
 }
 function battleSound(ev){
   switch(ev.type){
+    case 'star': sound('score',ev.x);break;
     case 'shoot': sound(shots[ev.tower],ev.x);break;
     case 'impact': sound(ev.tower===0?'burst':'hit',ev.x);break;
     case 'boss': sound('boss',ev.x);toast(RAIDERS[ev.kind].name+' arrives!');break;
@@ -238,7 +239,7 @@ function powerUI(){
     button.classList.toggle('running',game.boosting(power.id));
   });
 }
-function updateUI(){if(started&&!terminal)collect();syncMusic();powerUI();scoutWave();$('#lives').textContent=game.lives;$('#money').textContent=game.money;$('#wave').textContent=`${game.wave} / ${game.mode.waves}`;if(game.attacking)return raidUI();$('#next').disabled=game.active||['won','lost'].includes(game.state);$('#next').innerHTML=game.active?'WAVE IN PROGRESS':game.wave===0?'START WAVE <span>➜</span>':'NEXT WAVE <span>➜</span>';$('#waveHint').textContent=game.active?`${game.enemies.length+game.queue.length} uninvited guests left`:game.wave===game.mode.waves?'You did it, stitch by stitch!':`Wave ${game.wave+1}${game.preview().some(k=>RAIDERS[k].boss)?' · Boss incoming!':' · Ready when you are'}`;$('#status').textContent=paused?'Take a breather. Your pals will wait.':game.active?'Hold the line, little heroes!':selected>=0?`${TYPES[selected].name}: click a + pad to build.`:game.wave?recap():'A little preparation goes a long way.';document.querySelectorAll('.card').forEach((el,i)=>{el.classList.toggle('selected',selected===i);el.setAttribute('aria-pressed',selected===i);});$('#hint').textContent=selected>=0?TYPES[selected].role+' · click an empty pad':'Pick a pal. Find a perfect spot.';}
+function updateUI(){starUI();if(started&&!terminal)collect();syncMusic();powerUI();scoutWave();$('#lives').textContent=game.lives;$('#money').textContent=game.money;$('#wave').textContent=`${game.wave} / ${game.mode.waves}`;if(game.attacking)return raidUI();$('#next').disabled=game.active||['won','lost'].includes(game.state);$('#next').innerHTML=game.active?'WAVE IN PROGRESS':game.wave===0?'START WAVE <span>➜</span>':'NEXT WAVE <span>➜</span>';$('#waveHint').textContent=game.active?`${game.enemies.length+game.queue.length} uninvited guests left`:game.wave===game.mode.waves?'You did it, stitch by stitch!':`Wave ${game.wave+1}${game.preview().some(k=>RAIDERS[k].boss)?' · Boss incoming!':' · Ready when you are'}`;$('#status').textContent=paused?'Take a breather. Your pals will wait.':game.active?'Hold the line, little heroes!':selected>=0?`${TYPES[selected].name}: click a + pad to build.`:game.wave?recap():'A little preparation goes a long way.';document.querySelectorAll('.card').forEach((el,i)=>{el.classList.toggle('selected',selected===i);el.setAttribute('aria-pressed',selected===i);});$('#hint').textContent=selected>=0?TYPES[selected].role+' · click an empty pad':'Pick a pal. Find a perfect spot.';}
 function select(i){
   if(paused||!started)return;
   if(game.attacking){
@@ -403,7 +404,9 @@ $('#difficulty').onchange=refreshLevels;
 function updateSetup(){
   refreshLevels();
   const {waves,hearts}=MODES[modeId];
-  $('#intro').textContent=$('#team').value==='attack'
+  $('#intro').textContent=$('#team').value==='coop'
+    ? `Share ${hearts} hearts for ${waves} waves. P1 builds. P2 steers the star with ← → and holds ↓ to burst. Touch buttons work too!`
+    : $('#team').value==='attack'
     ? `Choose your attackers and take all ${hearts} town hearts in ${waves} waves.`
     : `Place defenders and protect ${hearts} town hearts for ${waves} waves.`;
 }
@@ -427,6 +430,9 @@ try{
 }catch{ /* The menu also works without session storage. */ }
 function startLevel(index,team,difficulty){
   game=new Game(team,difficulty,LEVELS[index],modeId);
+  starInputs.clear();
+  $('#duo').hidden=!game.star;
+  if(game.star)$('.objective strong').textContent='P1 · Build defenders';
   refreshPowers();
   earnedHere=[];
   $('#prize').hidden=true;
@@ -464,7 +470,7 @@ function begin(){
   $('#overlay').hidden=true;
   cards();
   sound('clear');
-  toast(game.attacking?'Choose attackers below. Spend your buttons each wave!':'Build a few pals, then start wave 1.');
+  toast(game.star?'P1 builds · P2 steers the star along the road':game.attacking?'Choose attackers below. Spend your buttons each wave!':'Build a few pals, then start wave 1.');
   updateUI();
 }
 $('#play').onclick=begin;
@@ -472,6 +478,7 @@ function dialog(html){$('#overlay').innerHTML=`<div class="dialog">${html}</div>
 $('#help').onclick=()=>{if(!started||terminal)return;let wasPaused=paused;paused=true;effects?.stop();syncMusic();dialog(`<h2>Battle guide</h2><p>${game.attacking?
 'Tap cards repeatedly to set marching order. Tap a queued unit to refund it. Repeat restores the last lineup when empty. On Hard, any unit making up more than half your picks takes 60% more damage next wave. Spend your budget before sending each wave. Buttons reset and town defenses grow each round. Take all '+game.mode.hearts+' hearts by wave '+game.mode.waves+'.':
 'Choose a defender and tap a + pad. Tap a defender to upgrade or sell. Earn buttons for each defeat and keep at least one heart through wave '+game.mode.waves+'.'}</p>
+${game.star?'<p>P1 builds and uses powers. P2 holds ← or → to steer along the road. Hold ↓ to burst when enemies enter the ring. Each new enemy hit earns 2 shared buttons. Every fourth burst has a bigger ring!</p>':''}
 <p>After waves 1 and ${game.mode.secondBuddy}, pick a buddy. Tap Buddies between waves to switch.</p>
 <p>Choose one power per wave once enemies appear. ${game.powers.map((p,i)=>(i?'E':'Q')+' · '+p.name+' — '+p.detail+' for '+p.duration+' seconds.').join(' ')}</p>
 <p>Dust is cheap but fragile. Sock runs fast but can be chilled. Shell resists splash but takes extra Ranger damage. Ember ignores chill but takes extra splash damage. Open the candy guide or Bosses + between waves to see special abilities. Bosses take three hearts each. Attackers also get a free Brute every fifth wave.</p>
@@ -490,7 +497,7 @@ function finish(){
   effects?.stop();
   syncMusic();
   const won=game.state==='won',index=LEVELS.indexOf(game.map);
-  const team=game.attacking?'attack':'defend';
+  const team=game.team;
   if(won){
     try{localStorage.setItem(progressKey(game.modeId,team,game.difficulty,index),'1');}catch{}
   }
@@ -498,6 +505,7 @@ function finish(){
   const next=won&&index+1<LEVELS.length;
   dialog(`<div class="big-icon">${won?'🏆':'🧸'}</div>
     <strong>${game.mode.name} · ${game.difficulty}</strong><h2>${game.map.name}</h2><p>${won?'Victory!':'Try again'} · ${recap()}<br>${game.lives} town hearts left</p>
+    ${game.star?`<p>P1 · ${game.towers.length} defenders guarding town<br>P2 · ${game.star.hits} star hits · ${game.star.bonus} buttons earned</p>`:''}
     <div id="teamPhoto"></div>
     <div id="haul"></div><button id="viewBook">STICKER BOOK</button>
     ${next?`<button id="advance">NEXT LEVEL · ${LEVELS[index+1].name}</button>`:''}
@@ -535,7 +543,53 @@ function finish(){
     location.reload();
   };
 }
-function loop(ts){let dt=Math.min((ts-last)/1000,.05);last=ts;if(started&&!paused&&!album.open&&$('#overlay').hidden){for(let i=0;i<speed;i++)game.update(dt);for(const ev of game.events)battleSound(ev);game.events=[];if(frame%8===0){updateUI();if(inspected&&$('#inspector .upgrade'))$('#inspector .upgrade').disabled=inspected.level>=3||game.money<game.upgradeCost(inspected);}if(!terminal&&['won','lost'].includes(game.state))finish();}draw(game,{hover,selected,inspected,paused,started});frame++;requestAnimationFrame(loop);}
+// Each pointer is independent so steering and building can happen together.
+const starInputs=new Map();
+function canSteer(){
+  return game.star&&started&&!paused&&!terminal&&!market.open&&!buddyBook.open&&!album.open&&$('#overlay').hidden;
+}
+function steer(key,action){
+  if(!canSteer())return;
+  starInputs.set(key,action);
+  if(action==='ArrowDown')game.burstStar();
+  else game.moveStar(action==='ArrowRight'?1:-1,.06);
+}
+for(const key of document.querySelectorAll('[data-star]')){
+  key.onpointerdown=e=>{
+    e.preventDefault();
+    key.setPointerCapture(e.pointerId);
+    steer(e.pointerId,key.dataset.star);
+  };
+  key.onlostpointercapture=e=>starInputs.delete(e.pointerId);
+  key.onclick=e=>{if(e.detail===0){steer('tap',key.dataset.star);starInputs.delete('tap');}};
+}
+document.addEventListener('keydown',e=>{
+  if(!canSteer()||!['ArrowLeft','ArrowRight','ArrowDown'].includes(e.code))return;
+  e.preventDefault();
+  if(!e.repeat)steer(e.code,e.code);
+});
+document.addEventListener('keyup',e=>starInputs.delete(e.code));
+window.addEventListener('blur',()=>starInputs.clear());
+function starTick(dt){
+  let direction=0;
+  for(const action of starInputs.values()){
+    if(action==='ArrowDown')game.burstStar();
+    else direction+=action==='ArrowRight'?1:-1;
+  }
+  game.moveStar(Math.sign(direction),dt);
+}
+function starUI(){
+  const star=game.star;
+  if(!star)return;
+  const big=game.starRadius>100;
+  $('#burst').classList.toggle('big',big);
+  $('#burst').textContent=star.cooldown>0?'★ '+star.cooldown.toFixed(1)+'s':big?'↓ Super burst':'↓ Burst';
+  $('#starScore').textContent=star.bursts
+    ? `${star.hits} hits · +${star.bonus} ✿ · ${big?'Super ready':3-star.bursts%4+' to super'}`
+    : 'Hold ← → to steer · Hold ↓ to burst';
+}
+
+function loop(ts){let dt=Math.min((ts-last)/1000,.05);last=ts;if(game.star&&!canSteer())starInputs.clear();if(started&&!paused&&!album.open&&$('#overlay').hidden){for(let i=0;i<speed;i++){if(game.star)starTick(dt);game.update(dt);}for(const ev of game.events)battleSound(ev);game.events=[];if(frame%8===0){updateUI();if(inspected&&$('#inspector .upgrade'))$('#inspector .upgrade').disabled=inspected.level>=3||game.money<game.upgradeCost(inspected);}if(!terminal&&['won','lost'].includes(game.state))finish();}draw(game,{hover,selected,inspected,paused,started});frame++;requestAnimationFrame(loop);}
 const playButton=document.querySelector('#play');playButton.disabled=false;
 document.querySelector('#orbitLeft').onclick=()=>draw.orbit(-.22);
 document.querySelector('#orbitRight').onclick=()=>draw.orbit(.22);
